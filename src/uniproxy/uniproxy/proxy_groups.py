@@ -14,14 +14,14 @@ class SelectGroup(BaseProxyGroup):
 
 @define
 class UrlTestGroup(BaseProxyGroup):
-    tolerance: float = 300  # milliseconds
+    tolerance: float | None = None  # 300  # milliseconds
 
     type: Literal["url-test"] = "url-test"
 
 
 @define
 class FallBackGroup(BaseProxyGroup):
-    timeout: float = 2000  # milliseconds
+    timeout: float | None = None  # 2000  # milliseconds
 
     type: Literal["fallback"] = "fallback"
 

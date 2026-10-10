@@ -41,7 +41,7 @@ class ExternalPoliciesProvider(BaseProxyProvider):
 
     def __attrs_asdict__(self):
         external_policy_modifier = (
-            '"%s"' % self.external_policy_modifier.strip("'").strip('"')
+            '"{}"'.format(self.external_policy_modifier.strip("'").strip('"'))
             if self.external_policy_modifier is not None
             else None
         )
@@ -59,10 +59,7 @@ class ExternalPoliciesProvider(BaseProxyProvider):
     def from_uniproxy(
         cls, uniproxy: UniproxyProxyProvider, **kwargs
     ) -> ExternalPoliciesProvider:
-        if "external_policy_modifier" in kwargs:
-            external_policy_modifier = kwargs["external_policy_modifier"]
-        else:
-            external_policy_modifier = None
+        external_policy_modifier = kwargs.get("external_policy_modifier", None)
 
         return cls(
             name=uniproxy.name,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Literal, Mapping
+from collections.abc import Mapping
+from typing import Literal
 
 from itertools import chain
 
@@ -16,10 +17,10 @@ from uniproxy.uniproxy.typing import GroupType as UniproxyGroupType
 from .base import BaseProxyGroup
 
 __all__ = [
-    "SelectGroup",
-    "UrlTestGroup",
     "FallBackGroup",
     "LoadBalanceGroup",
+    "SelectGroup",
+    "UrlTestGroup",
     "make_proxy_group_from_uniproxy",
 ]
 
@@ -44,10 +45,10 @@ class SelectGroup(BaseProxyGroup):
 
 @define
 class UrlTestGroup(BaseProxyGroup):
-    interval: float = 60  # seconds
-    tolerance: float = 300  # milliseconds
-    timeout: float = 5  # seconds
-    evaluate_before_use: bool = True
+    interval: float | None = None  # 60  # seconds
+    tolerance: float | None = None  # 300  # milliseconds
+    timeout: float | None = None  # 5  # seconds
+    evaluate_before_use: bool | None = None
     """
     By default, when the Automatic Testing policy group is used for the first
     time, in order not to affect the request, it will first access using the
@@ -72,7 +73,7 @@ class UrlTestGroup(BaseProxyGroup):
             # FIXME: convert from UniproxyProtocol into SurgeProtocol
             proxies=tuple(str(i) for i in proxies),
             interval=proxy_group.interval,
-            timeout=proxy_group.timeout / 1000,
+            timeout=None if proxy_group.timeout is None else proxy_group.timeout / 1000,
             tolerance=proxy_group.tolerance,
         )
 

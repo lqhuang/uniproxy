@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import ClassVar, Sequence
+from collections.abc import Sequence
+from typing import ClassVar
 from uniproxy.typing import ServerAddress
 
 from attrs import define
@@ -35,9 +36,11 @@ class BaseProxyGroup(AbstractUniproxy):
     providers: Sequence[ProxyProviderLike] | None = None
     network: Network | None = "tcp_and_udp"
 
-    url: str = "https://www.gstatic.com/generate_204"
-    interval: float = 300
-    timeout: float = 1000
+    # "https://cp.cloudflare.com/generate_204"
+    # "https://www.gstatic.com/generate_204"
+    url: str | None = None
+    interval: float | None = None  # 300 # ms
+    timeout: float | None = None  # 1000 # ms
     """
     timeout. unit (ms)
     """

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Callable, Sequence, TypeVar
+from collections.abc import Callable, Sequence
+from typing import TypeVar
 
 from itertools import chain
 from operator import itemgetter
@@ -55,7 +56,7 @@ def split_uniproxy_protocol_like(
 T = TypeVar("T")
 
 
-def merge_pairs_by_key(
+def merge_pairs_by_key[T](
     *seqs: Sequence[tuple[int, T]], key: Callable | None = None
 ) -> list[T]:
     """Merge multiple sequences of pair like (index, object) into a single list.

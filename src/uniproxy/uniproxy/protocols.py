@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Literal, Sequence, TypeGuard
+from collections.abc import Sequence
+from typing import Literal, TypeGuard
 from uniproxy.typing import NetworkCIDR, ShadowsocksCipher
 
 from ipaddress import IPv4Address
@@ -267,7 +268,7 @@ class VmessProtocol(BaseProtocol):
 class WireGuardProtocol(BaseProtocol):
     private_key: str
     peer: WireGuardPeer
-    address: IPv4Address | IPv4Address | str | None = None
+    address: IPv4Address | str | None = None
     persistent_keepalive: int | None = None
     type: Literal["wireguard"] = "wireguard"
 

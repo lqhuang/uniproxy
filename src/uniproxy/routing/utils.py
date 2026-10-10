@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal, assert_never, cast, overload
+from typing import assert_never
 from uniproxy.typing import Backend
 
 from uniproxy.mihomo.providers import RuleProvider as ClashRuleProvider
@@ -51,18 +51,18 @@ def merge_singbox_routing(*routings: SingBoxRouting) -> SingBoxRouting:
     )
 
 
-@overload
-def merge_policy_routing(
-    backend: Literal["surge"], *routings: SurgeRouting
-) -> SurgeRouting: ...
-@overload
-def merge_policy_routing(
-    backend: Literal["sing-box"], *routings: SingBoxRouting
-) -> SingBoxRouting: ...
-@overload
-def merge_policy_routing(
-    backend: Literal["mihomo"], *routings: ClashRouting
-) -> ClashRouting: ...
+# @overload
+# def merge_policy_routing(
+#     backend: Literal["surge"], *routings: SurgeRouting
+# ) -> SurgeRouting: ...
+# @overload
+# def merge_policy_routing(
+#     backend: Literal["sing-box"], *routings: SingBoxRouting
+# ) -> SingBoxRouting: ...
+# @overload
+# def merge_policy_routing(
+#     backend: Literal["mihomo"], *routings: ClashRouting
+# ) -> ClashRouting: ...
 
 
 def merge_policy_routing(backend: Backend, *routings: PolicyRouting) -> PolicyRouting:

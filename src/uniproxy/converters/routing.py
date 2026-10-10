@@ -88,20 +88,3 @@ class SingBoxRoutingExport(NamedTuple):
     route_rules: Sequence[RouteRule]
     dns_rules: Sequence[DnsRule]
     rule_sets: Sequence[RuleSet]
-
-
-def merge_singbox_routings(routings: Sequence[SingBoxRouting]) -> SingBoxRoutingExport:
-    route_rules: list[RouteRule] = []
-    dns_rules: list[DnsRule] = []
-    rule_sets: list[RuleSet] = []
-
-    for routing in routings:
-        route_rules.extend(routing.route_rules)
-        dns_rules.extend(routing.dns_rules)
-        rule_sets.extend(routing.rule_sets)
-
-    return SingBoxRoutingExport(
-        route_rules=tuple(route_rules),
-        dns_rules=tuple(dns_rules),
-        rule_sets=tuple(rule_sets),
-    )

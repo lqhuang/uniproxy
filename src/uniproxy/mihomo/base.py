@@ -65,7 +65,7 @@ class BaseProxyGroup(AbstractMihomo):
 
     disable_udp: bool = False
 
-    url: str = "https://www.gstatic.com/generate_204"
+    url: str | None = None  # "https://cp.cloudflare.com/generate_204"
     interval: float = 120  # seconds
     lazy: bool = True
 

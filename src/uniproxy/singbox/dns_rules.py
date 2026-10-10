@@ -27,9 +27,6 @@ class _DnsRuleMixin:
     """
 
     ip_version: Literal[4, 6] | None = None
-    """
-
-    """
 
     query_type: Sequence[Literal["A", "AAAA", "CNAME", "DNSKEY"] | str | int] | None = (
         None

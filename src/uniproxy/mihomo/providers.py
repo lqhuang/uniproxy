@@ -17,7 +17,7 @@ class HealthCheck:
     """
 
     enable: bool = True
-    url: str = "https://cp.cloudflare.com"  # or https://www.gstatic.com/generate_204
+    url: str = "https://cp.cloudflare.com/generate_204"  # or https://www.gstatic.com/generate_204
     interval: float = 120  # seconds
     timeout: float = 2000  # milliseconds
     lazy: bool = True

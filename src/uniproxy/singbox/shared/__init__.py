@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, Sequence, TypedDict
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Literal, TypedDict
 from uniproxy.typing import AlpnType, ServerAddress
 
 from ipaddress import IPv4Address, IPv6Address
@@ -11,7 +12,7 @@ from uniproxy.utils import maybe_to_tag, to_tag
 
 from ..base import AbstractSingBox, BaseDnsServer, BaseInbound, BaseOutbound
 from ..typing import TransportType
-from .tls import *  # noqa: F403
+from .tls import *
 
 if TYPE_CHECKING:
     from ..dns import DnsStrategy

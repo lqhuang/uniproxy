@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import assert_never
 
 from warnings import deprecated
 
@@ -28,7 +29,7 @@ from uniproxy.uniproxy.rules import (
     UserAgentRule,
 )
 from uniproxy.uniproxy.rules import FinalRule as UniproxyFinalRule
-from uniproxy.utils import maybe_flatmap_to_str, to_tag
+from uniproxy.utils import maybe_flatmap_to_str
 
 
 def unify_mixed_route_rules(
@@ -44,8 +45,8 @@ def unify_mixed_route_rules(
             # pyrefly: ignore [deprecated]
             out_rules.append(singbox_route_rule_from_uniproxy(r))
         else:
-            print(r)
-            raise TypeError(f"Unexpected rule type: {type(r)}")
+            assert_never(r)
+            raise TypeError(f"Unexpected rule type: {type(r)} ({r!r})")
     return out_rules
 
 
