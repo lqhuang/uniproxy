@@ -10,7 +10,7 @@ from uniproxy.routing import ClashRouting, SingBoxRouting, SurgeRouting
 from uniproxy.singbox.base import BaseDnsServer
 from uniproxy.singbox.dns_rules import DnsAction, DnsRouteAction
 from uniproxy.singbox.route import RuleSet
-from uniproxy.singbox.route_rules import RouteRule, RouteRuleRoute
+from uniproxy.singbox.route_rules import RouteAction, RouteRouteAction
 from uniproxy.uniproxy.rules import UniproxyRule
 
 from .rules.mihomo import mihomo_rules_from_uniproxy
@@ -59,13 +59,13 @@ def singbox_routing_from_uniproxy(
     dns_server: BaseDnsServer | str,
     # merge_same_policy: bool = True,  # TODO
 ) -> SingBoxRouting:
-    route_rules: list[RouteRule] = []
+    route_rules: list[RouteAction] = []
     dns_rules: list[DnsRouteAction] = []
 
     for rule in rules:
         route_rule = singbox_route_rule_from_uniproxy(rule)
         route_rules.append(route_rule)
-        if isinstance(route_rule, RouteRuleRoute) and (
+        if isinstance(route_rule, RouteRouteAction) and (
             route_rule.domain
             or route_rule.domain_suffix
             or route_rule.domain_keyword
@@ -85,6 +85,6 @@ def singbox_routing_from_uniproxy(
 
 
 class SingBoxRoutingExport(NamedTuple):
-    route_rules: Sequence[RouteRule]
+    route_rules: Sequence[RouteAction]
     dns_rules: Sequence[DnsAction]
     rule_sets: Sequence[RuleSet]

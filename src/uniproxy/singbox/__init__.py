@@ -6,7 +6,7 @@ from .general import Log, SingBoxConfig
 from .http_clients import HttpClient
 from .inbounds import Inbound
 from .outbounds import Outbound
-from .route import Route, RouteRule, RuleSet
+from .route import Route, RouteAction, RuleSet
 from .services import Dashboard, Service
 from .shared.tls import InboundTLS, OutboundTLS
 
@@ -23,7 +23,7 @@ __all__ = [
     "Outbound",
     "OutboundTLS",
     "Route",
-    "RouteRule",
+    "RouteAction",
     "RuleSet",
     "Service",
     "SingBoxConfig",

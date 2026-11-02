@@ -1,35 +1,38 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from attrs import define, field
 
 from uniproxy.utils import maybe_map_to_tag, to_tag
 
-from .base import BaseDnsServer, BaseRule
+from .base import BaseDnsServer, BaseRouteAction
 from .dns import DnsStrategy
 from .typing import NetworkConn, NetworkProtocol, SniffProtocol
 
 #
-# Route Rule
+# Route Action
 #
 
 type RoutePreferredBy = Literal["tailscale", "wireguard", "bridge"]
+type RouteDnsType = Literal[
+    "local", "dhcp", "resolved", "tailscale", "openvpn", "openconnect"
+]
 
-type FinalActionType = Literal["route", "reject", "hijack-dns"]
-type NonFinalActionType = Literal["route-options", "sniff", "resolve"]
-type RuleActionType = FinalActionType | NonFinalActionType
+type _FinalActionType = Literal["route", "reject", "hijack-dns"]
+type _NonFinalActionType = Literal["route-options", "sniff", "resolve"]
+type RouteActionType = _FinalActionType | _NonFinalActionType
 
 
-class BaseFinalActionRule(BaseRule): ...
+class BaseFinalAction(BaseRouteAction): ...
 
 
-class BaseNonFinalActionRule(BaseRule): ...
+class BaseNonFinalAction(BaseRouteAction): ...
 
 
 @define(slots=False)
-class RouteOptionFieldsMixin:
+class RouteRulesMixin:
     inbound: Sequence[str] | None = field(default=None, converter=maybe_map_to_tag)
     ip_version: Literal[4, 6] | None = None
     auth_user: str | Sequence[str] | None = None
@@ -72,7 +75,32 @@ class RouteOptionFieldsMixin:
 
     preferred_by: RoutePreferredBy | Sequence[RoutePreferredBy] | None = None
     """
+    > Added since sing-box v1.13.0
+
     The tag of a rule or server that is preferred when multiple rules match.
+    """
+
+    dns_server_address: Mapping[RouteDnsType, str | Sequence[str]] | None = None
+    """
+    > Added since sing-box v1.15.0
+
+    ```json
+    {
+      "dns_server_address": {
+        "local": ["192.168.1.1/32"]
+      }
+    }
+    """
+    dns_search_domain: Mapping[RouteDnsType, str | Sequence[str]] | None = None
+    """
+    > Added since sing-box v1.15.0
+
+    ```json
+    {
+      "dns_search_domain": {
+        "tailscale": ["example.ts.net"]
+      }
+    }
     """
 
     wifi_ssid: str | Sequence[str] | None = None
@@ -89,17 +117,17 @@ class RouteOptionFieldsMixin:
 
 
 @define(slots=False)
-class _RouteRule:
+class _RouteAction:
     outbound: str = field(converter=to_tag)
 
 
 @define
-class RouteRuleRoute(RouteOptionFieldsMixin, _RouteRule, BaseFinalActionRule):
+class RouteRouteAction(RouteRulesMixin, _RouteAction, BaseFinalAction):
     action: Literal["route"] = "route"
 
 
 @define(slots=False)
-class _RejectRule:
+class _RejectAction:
     method: Literal["default", "drop"] | None = None
     """
     - `default`: Reply with TCP RST for TCP connections, and ICMP port unreachable for UDP packets.
@@ -117,7 +145,7 @@ class _RejectRule:
 
 
 @define
-class RouteRuleReject(RouteOptionFieldsMixin, _RejectRule, BaseFinalActionRule):
+class RouteRejectAction(RouteRulesMixin, _RejectAction, BaseFinalAction):
     """
     https://sing-box.sagernet.org/configuration/route/rule_action/#reject
 
@@ -140,7 +168,7 @@ class RouteRuleReject(RouteOptionFieldsMixin, _RejectRule, BaseFinalActionRule):
 
 
 @define
-class RouteRuleHijackDns(BaseFinalActionRule):
+class RouteHijackDnsAction(BaseFinalAction):
     """
     https://sing-box.sagernet.org/configuration/route/rule_action/#hijack-dns
 
@@ -156,7 +184,7 @@ class RouteRuleHijackDns(BaseFinalActionRule):
 
 
 @define
-class RouteRuleSniff(BaseNonFinalActionRule):
+class RouteSniffAction(BaseNonFinalAction):
     """
     Example
     =======
@@ -199,7 +227,7 @@ class RouteRuleSniff(BaseNonFinalActionRule):
 
 
 @define(slots=False)
-class _ResolveRule:
+class _ResolveAction:
     server: str | BaseDnsServer
     strategy: DnsStrategy | None = None
     disable_cache: bool | None = None
@@ -210,7 +238,7 @@ class _ResolveRule:
 
 
 @define
-class RouteRuleResolve(_ResolveRule, BaseNonFinalActionRule):
+class RouteResolveAction(_ResolveAction, BaseNonFinalAction):
     """
     https://sing-box.sagernet.org/zh/configuration/route/rule_action/#resolve
 
@@ -231,10 +259,10 @@ class RouteRuleResolve(_ResolveRule, BaseNonFinalActionRule):
     action: Literal["resolve"] = "resolve"
 
 
-type RouteRule = (
-    RouteRuleRoute
-    | RouteRuleReject
-    | RouteRuleHijackDns
-    | RouteRuleSniff
-    | RouteRuleResolve
+type RouteAction = (
+    RouteRouteAction
+    | RouteRejectAction
+    | RouteHijackDnsAction
+    | RouteSniffAction
+    | RouteResolveAction
 )

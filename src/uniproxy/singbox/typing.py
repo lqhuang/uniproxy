@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Literal, Mapping, Protocol
+from collections.abc import Mapping
+from typing import Literal, Protocol
 from uniproxy.typing import AlpnType, ServerAddress
 
 type Network = Literal["tcp", "udp"]

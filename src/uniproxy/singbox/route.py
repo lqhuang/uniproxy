@@ -9,12 +9,12 @@ from uniproxy.utils import maybe_map_to_tag
 
 from .base import AbstractSingBox, BaseDnsServer, BaseOutbound, BaseRuleSet
 from .http_clients import HttpClient
-from .route_rules import RouteRule
+from .route_rules import RouteAction
 
 
 @define(hash=True)
 class InlineRuleSet(BaseRuleSet):
-    rules: Sequence[RouteRule]
+    rules: Sequence[RouteAction]
 
     type: Literal["inline"] = "inline"
 
@@ -81,7 +81,7 @@ type RuleSet = InlineRuleSet | LocalRuleSet | RemoteRuleSet
 
 @define
 class Route(AbstractSingBox):
-    rules: Sequence[RouteRule]
+    rules: Sequence[RouteAction]
     """List of [[Rule]]"""
 
     rule_set: Sequence[RuleSet] | None = field(default=None)

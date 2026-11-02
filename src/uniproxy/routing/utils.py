@@ -7,7 +7,7 @@ from uniproxy.mihomo.providers import RuleProvider as ClashRuleProvider
 from uniproxy.mihomo.rules import Rule as ClashRule
 from uniproxy.singbox.dns_rules import DnsAction as SingBoxDnsRule
 from uniproxy.singbox.route import RuleSet as SingBoxRuleSet
-from uniproxy.singbox.route_rules import RouteRule as SingBoxRouteRule
+from uniproxy.singbox.route_rules import RouteAction as SingBoxRouteAction
 from uniproxy.surge.rules import Rule as SurgeRule
 
 from .routing import ClashRouting, PolicyRouting, SingBoxRouting, SurgeRouting
@@ -37,7 +37,7 @@ def merge_mihomo_routing(*routings: ClashRouting) -> ClashRouting:
 
 def merge_singbox_routing(*routings: SingBoxRouting) -> SingBoxRouting:
     """Merge multiple SingBox routing configurations into one."""
-    route_rules: list[SingBoxRouteRule] = []
+    route_rules: list[SingBoxRouteAction] = []
     dns_rules: list[SingBoxDnsRule] = []
     rule_sets: set[SingBoxRuleSet] = set()
     for routing in routings:

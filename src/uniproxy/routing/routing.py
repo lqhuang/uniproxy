@@ -8,7 +8,7 @@ from uniproxy.mihomo.providers import RuleProvider as ClashRuleProvider
 from uniproxy.mihomo.rules import Rule as ClashRule
 from uniproxy.singbox.dns_rules import DnsAction
 from uniproxy.singbox.route import RuleSet
-from uniproxy.singbox.route_rules import RouteRule
+from uniproxy.singbox.route_rules import RouteAction
 from uniproxy.surge.rules import Rule as SurgeRule
 
 
@@ -22,7 +22,7 @@ class SingBoxRouting:
     3. Rule sets
     """
 
-    route_rules: Sequence[RouteRule] = field(factory=tuple)
+    route_rules: Sequence[RouteAction] = field(factory=tuple)
     dns_rules: Sequence[DnsAction] = field(factory=tuple)
     rule_sets: Sequence[RuleSet] = field(factory=tuple)
 
