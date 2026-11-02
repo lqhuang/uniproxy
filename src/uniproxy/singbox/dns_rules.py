@@ -8,17 +8,17 @@ from attrs import define, field
 
 from uniproxy.utils import maybe_map_to_tag, to_tag
 
-from .base import BaseDnsRule, BaseDnsServer, BaseInbound
+from .base import BaseDnsAction, BaseDnsServer, BaseInbound
 from .typing import NetworkConn, NetworkProtocol, SniffProtocol
 
-type DnsRuleAction = Literal[
+type DnsActionType = Literal[
     "route", "evaluate", "respond", "route-options", "reject", "predefined"
 ]
 type DnsPreferredBy = Literal["hosts", "local", "mdns", "tailscale", "resolved"]
 
 
 @define(slots=False)
-class _DnsRuleMixin:
+class _DnsOptionMixin:
     inbound: Sequence[BaseInbound | str] | None = field(
         default=None, converter=maybe_map_to_tag
     )
@@ -111,7 +111,7 @@ class _DnsRuleMixin:
 
 
 @define(slots=False)
-class _BaseDnsRuleRoute(BaseDnsRule):
+class _BaseRouteAction(BaseDnsAction):
     server: str | BaseDnsServer = field(converter=to_tag)
     """
     Tag of target server.
@@ -142,19 +142,24 @@ class _BaseDnsRuleRoute(BaseDnsRule):
 
 
 @define
-class DnsRuleRoute(_DnsRuleMixin, _BaseDnsRuleRoute, BaseDnsRule):
-    action: Literal["route"] | None = None
+class DnsRouteAction(_DnsOptionMixin, _BaseRouteAction, BaseDnsAction):
+    action: Literal["route"] | None = "route"
 
 
 @define(slots=False)
-class _BaseDnsRuleReject(BaseDnsRule):
+class _BaseRejectAction(BaseDnsAction):
     method: Literal["default", "drop"] | None = None
     no_drop: bool | None = None
 
 
 @define
-class DnsRuleReject(_DnsRuleMixin, _BaseDnsRuleReject):
+class DnsRespondAction(BaseDnsAction):
+    action: Literal["respond"] = "respond"
+
+
+@define
+class DnsRejectAction(_DnsOptionMixin, _BaseRejectAction):
     action: Literal["reject"] = "reject"
 
 
-type DnsRule = DnsRuleRoute | DnsRuleReject
+type DnsAction = DnsRouteAction | DnsRejectAction | DnsRespondAction

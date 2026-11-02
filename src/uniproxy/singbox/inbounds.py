@@ -555,11 +555,11 @@ class _TunMixin:
     address: Sequence[NetworkCIDR] | None = None
     """IPv4 and IPv6 prefix (CIDR mark) for the tun interface."""
 
-    inet4_address: str | Sequence[str] | None = None
-    """`inet4_address` is merged to `address` and will be removed in sing-box 1.11.0."""
+    # inet4_address: str | Sequence[str] | None = None
+    # """`inet4_address` is merged to `address` and will be removed in sing-box 1.11.0."""
 
-    inet6_address: str | Sequence[str] | None = None
-    """`inet6_address` is merged to `address` and will be removed in sing-box 1.11.0."""
+    # inet6_address: str | Sequence[str] | None = None
+    # """`inet6_address` is merged to `address` and will be removed in sing-box 1.11.0."""
 
     interface_name: str | None = None
     """Virtual device name, automatically selected if empty."""
@@ -694,21 +694,21 @@ class _TunMixin:
     """UDP NAT expiration time in seconds, default is 300 (5 minutes)."""
 
     # stack: TunStack | None = None
-    """
-    TCP/IP stack.
-
-    | Stack    | Description                                                                                           |
-    |----------|-------------------------------------------------------------------------------------------------------|
-    | `system` | Perform L3 to L4 translation using the system network stack                                           |
-    | `gvisor` | Perform L3 to L4 translation using [gVisor](https://github.com/google/gvisor)'s virtual network stack |
-    | `mixed`  | Mixed `system` TCP stack and `gvisor` UDP stack                                                       |
-
-    Defaults to the `mixed` stack if the gVisor build tag is enabled, otherwise defaults to the `system` stack.
-
-    > [!NOTE]
-    >
-    > Deprecated since version 1.15. Removed in version 1.17.
-    """
+    # """
+    # TCP/IP stack.
+    #
+    # | Stack    | Description                                                                                           |
+    # |----------|-------------------------------------------------------------------------------------------------------|
+    # | `system` | Perform L3 to L4 translation using the system network stack                                           |
+    # | `gvisor` | Perform L3 to L4 translation using [gVisor](https://github.com/google/gvisor)'s virtual network stack |
+    # | `mixed`  | Mixed `system` TCP stack and `gvisor` UDP stack                                                       |
+    #
+    # Defaults to the `mixed` stack if the gVisor build tag is enabled, otherwise defaults to the `system` stack.
+    #
+    # > [!NOTE]
+    # >
+    # > Deprecated since version 1.15. Removed in version 1.17.
+    # """
 
     include_interface: Sequence[str] | None = None
     """

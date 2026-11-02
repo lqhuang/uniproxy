@@ -8,7 +8,7 @@ from itertools import chain
 
 from uniproxy.routing import ClashRouting, SingBoxRouting, SurgeRouting
 from uniproxy.singbox.base import BaseDnsServer
-from uniproxy.singbox.dns_rules import DnsRule, DnsRuleRoute
+from uniproxy.singbox.dns_rules import DnsAction, DnsRouteAction
 from uniproxy.singbox.route import RuleSet
 from uniproxy.singbox.route_rules import RouteRule, RouteRuleRoute
 from uniproxy.uniproxy.rules import UniproxyRule
@@ -60,7 +60,7 @@ def singbox_routing_from_uniproxy(
     # merge_same_policy: bool = True,  # TODO
 ) -> SingBoxRouting:
     route_rules: list[RouteRule] = []
-    dns_rules: list[DnsRuleRoute] = []
+    dns_rules: list[DnsRouteAction] = []
 
     for rule in rules:
         route_rule = singbox_route_rule_from_uniproxy(rule)
@@ -72,7 +72,7 @@ def singbox_routing_from_uniproxy(
             or route_rule.domain_regex
         ):
             dns_rules.append(
-                DnsRuleRoute(
+                DnsRouteAction(
                     server=dns_server,
                     domain=route_rule.domain,
                     domain_suffix=route_rule.domain_suffix,
@@ -86,5 +86,5 @@ def singbox_routing_from_uniproxy(
 
 class SingBoxRoutingExport(NamedTuple):
     route_rules: Sequence[RouteRule]
-    dns_rules: Sequence[DnsRule]
+    dns_rules: Sequence[DnsAction]
     rule_sets: Sequence[RuleSet]

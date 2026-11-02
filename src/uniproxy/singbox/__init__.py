@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .dns import DNS, DnsRule, DnsServer
+from .dns import DNS, DnsAction, DnsServer
 from .endpoints import Endpoint
 from .general import Log, SingBoxConfig
 from .http_clients import HttpClient
@@ -13,7 +13,7 @@ from .shared.tls import InboundTLS, OutboundTLS
 __all__ = [
     "DNS",
     "Dashboard",
-    "DnsRule",
+    "DnsAction",
     "DnsServer",
     "Endpoint",
     "HttpClient",

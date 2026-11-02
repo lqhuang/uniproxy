@@ -90,7 +90,6 @@ class HttpProtocol(BaseProtocol):
         must_opts = f"{protocl}, {self.server}, {self.port}"
         return {
             self.name: ", ".join(
-                # pyrefly: ignore [implicit-any-lambda]
                 filter(lambda x: bool(x), (must_opts, auth_opt, tls_opt, extra_opts))
             )
         }
@@ -155,7 +154,6 @@ class Socks5Protocol(BaseProtocol):
         must_opts = f"{protocl}, {self.server}, {self.port}"
         return {
             self.name: ", ".join(
-                # pyrefly: ignore [implicit-any-lambda]
                 filter(lambda x: bool(x), (must_opts, auth_opt, tls_opt, udp_opt))
             )
         }
@@ -511,7 +509,6 @@ class WireguardPeer(AbstractSurge):
     allowed_ips: Sequence[str]
     client_id: tuple[int, int, int] | None = None
 
-    @override
     def __attrs_asdict__(self):
         peer = {
             "public-key": self.public_key,
@@ -551,7 +548,6 @@ class WireguardSection(AbstractSurge):
 
     type: Literal["wireguard"] = "wireguard"
 
-    @override
     def __attrs_asdict__(self):
         return {f"WireGuard {self.name}": {}}
 

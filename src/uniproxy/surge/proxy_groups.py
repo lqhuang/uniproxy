@@ -62,8 +62,19 @@ class UrlTestGroup(BaseProxyGroup):
     type: Literal["url-test"] = "url-test"
 
     def __attrs_asdict__(self):
-        opts = f"interval={self.interval}, tolerance={self.tolerance}, timeout={self.timeout}"
-        return {self.name: f"{self.type}, {self.proxies_opts}, {opts}"}
+        opts = ", ".join(
+            f"{k}={v}"
+            for k, v in {
+                "interval": self.interval,
+                "tolerance": self.tolerance,
+                "timeout": self.timeout,
+            }.items()
+            if v
+        )
+
+        return {
+            self.name: ", ".join(v for v in (self.type, self.proxies_opts, opts) if v)
+        }
 
     @classmethod
     def from_uniproxy(cls, proxy_group: UniproxyUrlTestGroup, **kwargs) -> UrlTestGroup:
@@ -80,14 +91,20 @@ class UrlTestGroup(BaseProxyGroup):
 
 @define
 class FallBackGroup(BaseProxyGroup):
-    interval: float = 120  # milliseconds
-    timeout: float = 5  # seconds
+    interval: float | None = None  # 120  # milliseconds
+    timeout: float | None = None  # 5  # seconds
 
     type: Literal["fallback"] = "fallback"
 
     def __attrs_asdict__(self):
-        opts = f"interval={self.interval}, timeout={self.timeout}"
-        return {self.name: f"{self.type}, {self.proxies_opts}, {opts}"}
+        opts = ", ".join(
+            f"{k}={v}"
+            for k, v in {"interval": self.interval, "timeout": self.timeout}.items()
+            if v
+        )
+        return {
+            self.name: ", ".join(v for v in (self.type, self.proxies_opts, opts) if v)
+        }
 
     @classmethod
     def from_uniproxy(
@@ -99,7 +116,7 @@ class FallBackGroup(BaseProxyGroup):
             # FIXME: convert from UniproxyProtocol into SurgeProtocol
             proxies=tuple(str(i) for i in proxies),
             interval=proxy_group.interval,
-            timeout=proxy_group.timeout / 1000,
+            timeout=proxy_group.timeout / 1000 if proxy_group.timeout else None,
         )
 
 
@@ -111,7 +128,9 @@ class LoadBalanceGroup(BaseProxyGroup):
 
     def __attrs_asdict__(self):
         opts = f"persistent={str(self.persistent).lower()}"
-        return {self.name: f"{self.type}, {self.proxies_opts}, {opts}"}
+        return {
+            self.name: ", ".join(v for v in (self.type, self.proxies_opts, opts) if v)
+        }
 
     @classmethod
     def from_uniproxy(

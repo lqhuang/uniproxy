@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 from attrs import define
 
@@ -65,8 +65,6 @@ class NTP(AbstractSingBox):
 
     Ref: https://sing-box.sagernet.org/configuration/ntp/
     """
-
-    ...
 
 
 @define

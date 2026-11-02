@@ -60,7 +60,7 @@ class BaseDnsServer(BaseTaggable, AbstractSingBox):
 
 
 @define(slots=False)
-class BaseDnsRule(AbstractSingBox): ...
+class BaseDnsAction(AbstractSingBox): ...
 
 
 @define(slots=False)

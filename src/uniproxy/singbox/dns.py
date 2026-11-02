@@ -5,10 +5,10 @@ from typing import Literal
 
 from attrs import define, field
 
-from uniproxy.utils import maybe_to_str, maybe_to_tag
+from uniproxy.utils import maybe_to_tag
 
-from .base import AbstractSingBox, BaseDnsServer, BaseOutbound
-from .dns_rules import DnsRule
+from .base import AbstractSingBox, BaseDnsServer
+from .dns_rules import DnsAction
 from .shared import DialFieldsMixin, OutboundTLS
 
 # DNS
@@ -31,7 +31,7 @@ class DNS(AbstractSingBox):
 
     servers: Sequence[BaseDnsServer] | None
 
-    rules: Sequence[DnsRule] | None = None
+    rules: Sequence[DnsAction] | None = None
 
     final: str | BaseDnsServer | None = field(default=None, converter=maybe_to_tag)
     """
@@ -112,37 +112,37 @@ class DNS(AbstractSingBox):
     client_subnet: str | None = None
 
 
-@define
-class LegacyDnsServer(AbstractSingBox):
-    """
-    Deprecate since 1.11.0, remove in 1.13.0
-    """
+# @define
+# class LegacyDnsServer(AbstractSingBox):
+#     """
+#     Deprecate since 1.11.0, remove in 1.13.0
+#     """
 
-    address: str | DnsReturnCode | Literal["local", "dhcp://auto", "fakeip"]
+#     address: str | DnsReturnCode | Literal["local", "dhcp://auto", "fakeip"]
 
-    # Required if address contains domain
-    #
-    # Tag of a another server to resolve the domain name in the address.
-    address_resolver: BaseDnsServer | str | None = field(
-        default=None, converter=maybe_to_str
-    )
+#     # Required if address contains domain
+#     #
+#     # Tag of a another server to resolve the domain name in the address.
+#     address_resolver: BaseDnsServer | str | None = field(
+#         default=None, converter=maybe_to_str
+#     )
 
-    # The domain strategy for resolving the domain name in the address.
-    # One of `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only`.
-    # `dns.strategy` will be used if empty.
-    address_strategy: str | None = None
+#     # The domain strategy for resolving the domain name in the address.
+#     # One of `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only`.
+#     # `dns.strategy` will be used if empty.
+#     address_strategy: str | None = None
 
-    # Default domain strategy for resolving the domain names.
-    # One of `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only`.
-    # Take no effect if overridden by other settings.
-    strategy: DnsStrategy | None = None
+#     # Default domain strategy for resolving the domain names.
+#     # One of `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only`.
+#     # Take no effect if overridden by other settings.
+#     strategy: DnsStrategy | None = None
 
-    # Tag of an outbound for connecting to the dns server.
-    #
-    # Default outbound will be used if empty.
-    detour: BaseOutbound | str | None = field(default=None, converter=maybe_to_str)
+#     # Tag of an outbound for connecting to the dns server.
+#     #
+#     # Default outbound will be used if empty.
+#     detour: BaseOutbound | str | None = field(default=None, converter=maybe_to_str)
 
-    client_subnet: str | None = None
+#     client_subnet: str | None = None
 
 
 @define
@@ -163,13 +163,13 @@ class LocalDnsServer(BaseDnsServer):
 
 
 @define(slots=False)
-class BaseUdp(BaseDnsServer):
+class _BaseConn(BaseDnsServer):
     server: str
     server_port: int | None = None
 
 
 @define
-class UdpDnsServer(DialFieldsMixin, BaseUdp):
+class UdpDnsServer(DialFieldsMixin, _BaseConn):
     """
     Ref: https://sing-box.sagernet.org/configuration/dns/server/udp/
 
@@ -189,15 +189,8 @@ class UdpDnsServer(DialFieldsMixin, BaseUdp):
     type: Literal["udp"] = "udp"
 
 
-@define(slots=False)
-class BaseTls(BaseDnsServer):
-    server: str
-    server_port: int | None = None
-    tls: OutboundTLS | None = None
-
-
 @define
-class TlsDnsServer(DialFieldsMixin, BaseTls):
+class TlsDnsServer(DialFieldsMixin, _BaseConn):
     """
     Ref: https://sing-box.sagernet.org/configuration/dns/server/udp/
 
@@ -216,18 +209,13 @@ class TlsDnsServer(DialFieldsMixin, BaseTls):
     ```
     """
 
+    tls: OutboundTLS | None = None
+
     type: Literal["tls"] = "tls"
 
 
-@define(slots=False)
-class BaseQuic(BaseDnsServer):
-    server: str
-    server_port: int | None = None
-    tls: OutboundTLS | None = None
-
-
 @define
-class QuicDnsServer(DialFieldsMixin, BaseDnsServer):
+class QuicDnsServer(DialFieldsMixin, _BaseConn):
     """
     Ref: https://sing-box.sagernet.org/configuration/dns/server/quic/
 
@@ -246,20 +234,12 @@ class QuicDnsServer(DialFieldsMixin, BaseDnsServer):
     ```
     """
 
+    tls: OutboundTLS | None = None
     type: Literal["quic"] = "quic"
 
 
-@define(slots=False)
-class BaseHttps(BaseDnsServer):
-    server: str
-    server_port: int | None = None
-    path: str | None = None
-    headers: dict[str, str] | None = None
-    tls: OutboundTLS | None = None
-
-
 @define
-class HttpsDnsServer(DialFieldsMixin, BaseHttps):
+class HttpsDnsServer(DialFieldsMixin, _BaseConn):
     """
     Ref: https://sing-box.sagernet.org/configuration/dns/server/https/
 
@@ -281,20 +261,15 @@ class HttpsDnsServer(DialFieldsMixin, BaseHttps):
     ```
     """
 
-    type: Literal["https"] = "https"
-
-
-@define(slots=False)
-class BaseH3(BaseDnsServer):
-    server: str
-    server_port: int | None = None
     path: str | None = None
     headers: dict[str, str] | None = None
     tls: OutboundTLS | None = None
 
+    type: Literal["https"] = "https"
+
 
 @define
-class H3DnsServer(DialFieldsMixin, BaseH3):
+class H3DnsServer(DialFieldsMixin, _BaseConn):
     """
     Ref: https://sing-box.sagernet.org/configuration/dns/server/http3/
 
@@ -315,6 +290,10 @@ class H3DnsServer(DialFieldsMixin, BaseH3):
     }
     ```
     """
+
+    path: str | None = None
+    headers: dict[str, str] | None = None
+    tls: OutboundTLS | None = None
 
     type: Literal["h3"] = "h3"
 

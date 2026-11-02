@@ -7,7 +7,8 @@ from attrs import define, field
 
 from uniproxy.utils import maybe_map_to_tag, to_tag
 
-from .base import BaseRule
+from .base import BaseDnsServer, BaseRule
+from .dns import DnsStrategy
 from .typing import NetworkConn, NetworkProtocol, SniffProtocol
 
 #
@@ -30,7 +31,7 @@ class BaseNonFinalActionRule(BaseRule): ...
 @define(slots=False)
 class RouteOptionFieldsMixin:
     inbound: Sequence[str] | None = field(default=None, converter=maybe_map_to_tag)
-    ip_version: Literal["4", "6"] | None = None
+    ip_version: Literal[4, 6] | None = None
     auth_user: str | Sequence[str] | None = None
     protocol: SniffProtocol | Sequence[SniffProtocol] | None = None
     client: str | Sequence[str] | None = None
@@ -197,4 +198,43 @@ class RouteRuleSniff(BaseNonFinalActionRule):
     action: Literal["sniff"] = "sniff"
 
 
-type RouteRule = RouteRuleRoute | RouteRuleReject | RouteRuleHijackDns | RouteRuleSniff
+@define(slots=False)
+class _ResolveRule:
+    server: str | BaseDnsServer
+    strategy: DnsStrategy | None = None
+    disable_cache: bool | None = None
+    disable_optimistic_cache: bool | None = None
+    rewrite_ttl: int | None = None
+    timeout: str | None = None
+    client_subnet: str | None = None
+
+
+@define
+class RouteRuleResolve(_ResolveRule, BaseNonFinalActionRule):
+    """
+    https://sing-box.sagernet.org/zh/configuration/route/rule_action/#resolve
+
+    ```json
+    {
+        "action": "resolve",
+        "server": "",
+        "strategy": "",
+        "disable_cache": false,
+        "disable_optimistic_cache": false,
+        "rewrite_ttl": null,
+        "timeout": "",
+        "client_subnet": null
+    }
+    ```
+    """
+
+    action: Literal["resolve"] = "resolve"
+
+
+type RouteRule = (
+    RouteRuleRoute
+    | RouteRuleReject
+    | RouteRuleHijackDns
+    | RouteRuleSniff
+    | RouteRuleResolve
+)
