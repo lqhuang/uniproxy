@@ -91,27 +91,27 @@ BASIC_RULES = frozenset((
 
 # IP-based Rule
 type BasicNoResolableRuleType = Literal["ip-cidr", "ip-cidr6", "ip-asn", "geoip"]
-BASIC_NO_RESOLABLE_RULES = set((
+BASIC_NO_RESOLABLE_RULES = {
     # IP-based Rule
     "ip-cidr",
     "ip-cidr6",
     "ip-asn",
     "geoip",
-))
+}
 
 # Group Rule
 type GroupRuleType = Literal[
     "domain-group", "domain-suffix-group", "domain-keyword-group"
 ]
-GROUP_RULES = set((
+GROUP_RULES = {
     "domain-group",
     "domain-suffix-group",
     "domain-keyword-group",
     "ip-cidr-group",
     "ip-cidr6-group",
-))
+}
 type GroupNoResolvableRuleType = Literal["ip-cidr-group", "ip-cidr6-group"]
-GROUP_NO_RESOLVABLE_RULES = set(("ip-cidr-group", "ip-cidr6-group"))
+GROUP_NO_RESOLVABLE_RULES = {"ip-cidr-group", "ip-cidr6-group"}
 
 type FinalRuleType = Literal["final"]
 

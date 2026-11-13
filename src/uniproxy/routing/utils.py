@@ -39,11 +39,11 @@ def merge_singbox_routing(*routings: SingBoxRouting) -> SingBoxRouting:
     """Merge multiple SingBox routing configurations into one."""
     route_rules: list[SingBoxRouteAction] = []
     dns_rules: list[SingBoxDnsRule] = []
-    rule_sets: set[SingBoxRuleSet] = set()
+    rule_sets: list[SingBoxRuleSet] = []
     for routing in routings:
         route_rules.extend(routing.route_rules)
         dns_rules.extend(routing.dns_rules)
-        rule_sets.update(routing.rule_sets)
+        rule_sets.extend(routing.rule_sets)
     return SingBoxRouting(
         route_rules=tuple(route_rules),
         dns_rules=tuple(dns_rules),

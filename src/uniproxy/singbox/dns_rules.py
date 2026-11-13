@@ -16,6 +16,10 @@ type DnsActionType = Literal[
 ]
 type DnsPreferredBy = Literal["hosts", "local", "mdns", "tailscale", "resolved"]
 
+type DnsRcode = Literal[
+    "NOERROR", "FORMERR", "SERVFAIL", "NXDOMAIN", "NOTIMP", "REFUSED"
+]
+
 
 @define(slots=False)
 class _DnsOptionMixin:
@@ -110,6 +114,19 @@ class _DnsOptionMixin:
     # ip_is_private: bool | None = None
 
 
+# @define(slots=False)
+# class _DnsRaceSpeculativeMixin:
+#     race: bool | None = None
+#     speculative: bool | None = None
+
+#     def __attr_post_init__(self) -> None:
+#         # self.__attr_post_init__()
+#         if self.race is not None and self.speculative is not None:
+#             raise ValueError(
+#                 "Cannot set both 'race' and 'speculative' to non-None values."
+#             )
+
+
 @define(slots=False)
 class _BaseRouteAction(BaseDnsAction):
     server: str | BaseDnsServer = field(converter=to_tag)
@@ -143,7 +160,17 @@ class _BaseRouteAction(BaseDnsAction):
 
 @define
 class DnsRouteAction(_DnsOptionMixin, _BaseRouteAction, BaseDnsAction):
+    race: bool | None = None
+    speculative: bool | None = None
+
     action: Literal["route"] | None = "route"
+
+    def __attr_post_init__(self) -> None:
+        # self.__attr_post_init__()
+        if self.race is not None and self.speculative is not None:
+            raise ValueError(
+                "Cannot set both 'race' and 'speculative' to non-None values."
+            )
 
 
 @define(slots=False)
@@ -153,7 +180,7 @@ class _BaseRejectAction(BaseDnsAction):
 
 
 @define
-class DnsRespondAction(BaseDnsAction):
+class DnsRespondAction(_DnsOptionMixin, BaseDnsAction):
     action: Literal["respond"] = "respond"
 
 
@@ -162,4 +189,23 @@ class DnsRejectAction(_DnsOptionMixin, _BaseRejectAction):
     action: Literal["reject"] = "reject"
 
 
-type DnsAction = DnsRouteAction | DnsRejectAction | DnsRespondAction
+@define(slots=False)
+class _BasePredefinedAction(BaseDnsAction):
+    rcode: DnsRcode
+    answer: list[str] | None = None
+    """
+    localhost. IN A 127.0.0.1
+    localhost. IN AAAA ::1
+    """
+    ns: list[str] | None = None
+    extra: list[str] | None = None
+
+
+@define
+class DnsPredefinedAction(_DnsOptionMixin, _BasePredefinedAction):
+    action: Literal["predefined"] = "predefined"
+
+
+type DnsAction = (
+    DnsRouteAction | DnsRejectAction | DnsRespondAction | DnsPredefinedAction
+)
