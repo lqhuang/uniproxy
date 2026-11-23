@@ -49,6 +49,7 @@ class ExternalPoliciesProvider(BaseProxyProvider):
         conf = {
             "policy-path": self.policy_path,
             "update-interval": self.update_interval,
+            "interval": 60,  # FIXME
             "policy-regex-filter": self.policy_regex_filter,
             "external-policy-modifier": external_policy_modifier,
         }

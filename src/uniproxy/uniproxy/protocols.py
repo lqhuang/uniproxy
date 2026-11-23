@@ -60,13 +60,13 @@ class ShadowsocksPlugin:
 class ShadowsocksObfsPlugin:
     obfs: Literal["tls", "http"]
     obfs_host: str
-    command: Literal["obfs", "obfs-local"] = "obfs"
+    command: Literal["obfs", "obfs-local"] | None = None
 
 
 @define
 class ShadowsocksObfsServerPlugin:
     obfs: Literal["tls", "http"]
-    command: Literal["obfs-server"] = "obfs-server"
+    command: Literal["obfs-server"] | None = None
 
 
 @define
