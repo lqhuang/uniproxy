@@ -116,16 +116,7 @@ dmypy.json
 # pytype static type analyzer
 .pytype/
 
-## Scala
-*.class
-*.log
-.scala-build/
-
-# build tool specific entries
-out/
-.bloop
-target
-metals.sbt
-project/project
-.bsp/
-.metals/
+#
+.agents/
+AGENTS.md
+skills-lock.json
