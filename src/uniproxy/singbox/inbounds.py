@@ -10,16 +10,21 @@ from attrs import define, field
 
 from uniproxy.common import ProxyUser, SimpleUser, TuicUser
 from uniproxy.utils import maybe_to_str
+from uniproxy.versions import VersionInfo, version_info
 
 from .base import BaseInbound, BaseRuleSet
+from .http_clients import HttpClient
 from .shared import (
-    BaseTransport,
+    DialFieldsMixin,
+    DomainResolver,
     Fallback,
+    HttpTransportFieldsMixin,
     InboundMultiplex,
     InboundTLS,
     ListenableMixin,
     ListenFieldsMixin,
     Platform,
+    V2RayTransport,
 )
 from .typing import FallbackAlpn, Network, TunStack
 
@@ -76,30 +81,119 @@ class DirectInbound(ListenFieldsMixin, _DirectMixin, ListenableMixin, BaseInboun
     }
     ```
 
-
     References:
 
     1. https://sing-box.sagernet.org/configuration/inbound/direct/
     """
 
 
-@define
-class HTTPInbound(ListenableMixin, BaseInbound):
+@define(slots=False)
+class _HttpMixin:
     users: Sequence[ProxyUser] | None = None
+    """HTTP users."""
+
     tls: InboundTLS | None = None
+    """Server-side TLS settings for incoming connections."""
+
     set_system_proxy: bool | None = None
+    """Set the system proxy at startup and clear it on shutdown."""
+
+    domain_resolver: str | DomainResolver | None = None
+    """DNS server tag or resolver options for resolving domain names."""
+
+    version: Literal[1, 2, 3] | list[Literal[1, 2, 3]] | None = field(
+        default=None, metadata=version_info(since=(1, 15, 0))
+    )
+    """List of HTTP versions to serve."""
+
+
+@define
+class HTTPInbound(
+    ListenFieldsMixin,
+    HttpTransportFieldsMixin,
+    _HttpMixin,
+    ListenableMixin,
+    BaseInbound,
+):
+    """
+    HTTP proxy listener.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/socks/
+    """
+
     type: Literal["http"] = "http"
 
 
-@define
-class Socks5Inbound(ListenableMixin, BaseInbound):
+@define(slots=False)
+class _Socks5Mixin:
     users: Sequence[ProxyUser] | None = None
+    """SOCKS users."""
+
+    domain_resolver: str | DomainResolver | None = None
+    """DNS server tag or resolver options for resolving domain names."""
+
+
+@define
+class Socks5Inbound(ListenFieldsMixin, _Socks5Mixin, ListenableMixin, BaseInbound):
+    """
+    SOCKS4, SOCKS4a, and SOCKS5 proxy listener.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/socks/
+    """
+
     type: Literal["socks"] = "socks"
 
 
 @define(slots=False)
 class _ShadowsocksMixin:
+    method: ShadowsocksCipher
     """
+    |Method                       |Key Length|
+    |-----------------------------|----------|
+    |2022-blake3-aes-128-gcm      |16        |
+    |2022-blake3-aes-256-gcm      |32        |
+    |2022-blake3-chacha20-poly1305|32        |
+    |none                         |/         |
+    |aes-128-gcm                  |/         |
+    |aes-192-gcm                  |/         |
+    |aes-256-gcm                  |/         |
+    |chacha20-ietf-poly1305       |/         |
+    |xchacha20-ietf-poly1305      |/         |
+    """
+
+    password: str | None = None
+    """Password for the Shadowsocks server."""
+
+    network: Network | None = None
+    """
+    Listen network, one of `tcp` `udp`.
+
+    Both if empty.
+    """
+
+    users: Sequence[SimpleUser] | None = None
+    """Multi-user configuration."""
+
+    # destinations: Sequence[dict] | None = None
+    # """Relay configuration."""
+
+    multiplex: InboundMultiplex | None = None
+    """
+    See [Multiplex](https://sing-box.sagernet.org/configuration/shared/multiplex#inbound) for details.
+    """
+
+
+@define
+class ShadowsocksInbound(
+    ListenFieldsMixin, _ShadowsocksMixin, ListenableMixin, BaseInbound
+):
+    """
+    Shadowsocks proxy or relay listener.
+
     Structure
 
     ```json

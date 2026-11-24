@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Literal, Sequence
+from collections.abc import Sequence
+from typing import Literal
 
 from xattrs import define
 
@@ -25,10 +26,17 @@ class Certificate(AbstractSingBox):
 
     References:
 
-    1. https://sing-box.sagernet.org/configuration/certificate
+    1. https://sing-box.sagernet.org/configuration/certificate/
     """
 
     store: Literal["system", "mozilla", "chrome", "none"] | None = None
+    """The default X509 trusted CA certificate list."""
+
     certificate: Sequence[str] | None = None
+    """The certificate line array to trust, in PEM format."""
+
     certificate_path: Sequence[str] | None = None
+    """Files containing additional trusted PEM certificates."""
+
     certificate_directory_path: Sequence[str] | None = None
+    """Directories containing additional trusted PEM certificates."""

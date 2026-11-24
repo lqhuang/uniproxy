@@ -7,7 +7,9 @@ from uniproxy.typing import AlpnType, ServerAddress
 type Network = Literal["tcp", "udp"]
 type NetworkProtocol = Literal["tcp", "udp", "icmp"]
 type NetworkConn = Literal["wifi", "cellular", "ethernet", "other"]
-type LogLevel = Literal["trace", "debug", "info", "warn", "error", "fatal", "panic"]
+type LogLevel = Literal[
+    "trace", "debug", "info", "warn", "warning", "error", "fatal", "panic"
+]
 
 type TunStack = Literal["system", "gvisor", "mixed"]
 type InboundType = Literal[
@@ -27,16 +29,22 @@ type InboundType = Literal[
     "tun",
     "redirect",
     "tproxy",
+    "anytls",
+    "cloudflared",
+    "snell",
+    "tailcat",
 ]
 type ProtocolOutboundType = Literal[
     "direct",
-    "block",
+    "wireguard",
+    "anytls",
+    "bridge",
     "socks",
     "http",
     "shadowsocks",
     "vmess",
     "trojan",
-    "wireguard",
+    "naive",
     "hysteria",
     "shadowtls",
     "vless",
@@ -44,7 +52,8 @@ type ProtocolOutboundType = Literal[
     "hysteria2",
     "tor",
     "ssh",
-    "dns",
+    "snell",
+    "tailcat",
 ]
 type GroupOutboundType = Literal["selector", "urltest"]
 type OutboundType = ProtocolOutboundType | GroupOutboundType
@@ -71,14 +80,17 @@ type SniffProtocol = Literal[
 type TransportType = Literal["http", "ws", "quic", "grpc", "httpupgrade"]
 
 # Route
-type RuleSetType = Literal["local", "remote"]
+type RuleSetType = Literal["inline", "local", "remote"]
 # Route
 type RuleSetSourceType = Literal["source", "binary"]
 
 
 class Fallback(Protocol):
     server: ServerAddress
+    """Fallback server address."""
+
     server_port: int
+    """Fallback server port."""
 
 
 type FallbackAlpn = Mapping[AlpnType, Fallback]

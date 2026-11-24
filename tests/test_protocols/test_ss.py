@@ -12,12 +12,14 @@ from xattrs.converters import to_kebab
 from xattrs.filters import exclude_if_none
 from xattrs.preconf.yaml import _yaml_loads
 
-from uniproxy.mihomo.protocols import ShadowsocksProtocol as MihomoShadowsocksProtocol
-from uniproxy.mihomo.protocols import (
+from uniproxy.converters.protocols.mihomo import (
     make_protocol_from_uniproxy as make_mihomo_protocol,
 )
+from uniproxy.converters.protocols.surge import (
+    make_protocol_from_uniproxy as make_surge_protocol,
+)
+from uniproxy.mihomo.protocols import ShadowsocksProtocol as MihomoShadowsocksProtocol
 from uniproxy.surge.protocols import ShadowsocksProtocol as SurgeShadowsocksProtocol
-from uniproxy.surge.protocols import make_protocol_from_uniproxy as make_surge_protocol
 from uniproxy.uniproxy.protocols import ShadowsocksObfsPlugin, ShadowsocksProtocol
 from uniproxy.utils import load_ini_without_section
 

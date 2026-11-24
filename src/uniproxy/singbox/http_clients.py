@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Literal, override
+from typing import ClassVar, Literal, NewType, assert_never, override
 
 from attrs import define
 
 from uniproxy.abc import BaseTaggable
+from uniproxy.versions import VersionInfo
 
 from .base import AbstractSingBox
 from .shared import DialFieldsMixin, OutboundTLS
@@ -39,7 +40,10 @@ class BaseHttpClient(BaseTaggable, AbstractSingBox):
     ```
     """
 
+    __version_info__: ClassVar[VersionInfo] = {"since": (1, 14, 0)}
+
     tag: str
+    """Name by which other configuration objects refer to this HTTP client."""
 
     engine: Literal["go", "apple"] | None = None
     """
@@ -57,6 +61,7 @@ class BaseHttpClient(BaseTaggable, AbstractSingBox):
     """
 
     tls: OutboundTLS | None = None
+    """Outbound TLS settings for HTTPS requests."""
 
     headers: Mapping[str, str] | None = None
     """Additional headers to add to each request."""
@@ -69,6 +74,12 @@ class BaseHttpClient(BaseTaggable, AbstractSingBox):
 
 @define
 class Http1Client(DialFieldsMixin, BaseHttpClient):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/shared/http-client/#version
+    """
+
     version: Literal[1] = 1
     """HTTP version 1."""
 
@@ -105,16 +116,48 @@ class Http2FieldsMixin:
 
 @define
 class Http2Client(DialFieldsMixin, Http2FieldsMixin, BaseHttpClient):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/shared/http-client/#http2-fields
+    """
+
     version: Literal[2] = 2
+    """HTTP version."""
 
 
 @define(slots=False)
-class QuicFieldsMixin: ...
+class QuicFieldsMixin:
+    initial_packet_size: int | None = None
+    """Initial QUIC packet size."""
+    disable_path_mtu_discovery: bool | None = None
+    """Disable QUIC path MTU discovery."""
 
 
 @define
-class Http3Client(DialFieldsMixin, QuicFieldsMixin, BaseHttpClient):
+class Http3Client(DialFieldsMixin, Http2FieldsMixin, QuicFieldsMixin, BaseHttpClient):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/shared/http-client/#quic-fields
+    """
+
     version: Literal[3] = 3
+    """HTTP version."""
 
 
 type HttpClient = Http1Client | Http2Client | Http3Client
+
+HttpClientTag = NewType("HttpClientTag", str)
+
+
+def from_http_client_or_tagstr(x: HttpClient | str | None) -> HttpClientTag | None:
+    match x:
+        case None:
+            return None
+        case BaseHttpClient() as hc:
+            return HttpClientTag(hc.tag)
+        case str():
+            return HttpClientTag(x)
+        case _:
+            assert_never(x)

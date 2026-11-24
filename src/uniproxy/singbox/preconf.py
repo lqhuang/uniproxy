@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from random import randint
-
 from uniproxy.singbox.dns import (
     FakeIPDnsServer,
     H3DnsServer,

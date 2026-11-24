@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Literal
+from typing import ClassVar, Literal
 
 from attrs import define, field
 
 from uniproxy.utils import maybe_to_tag
+from uniproxy.versions import VersionInfo, version_info
 
 from .base import AbstractSingBox, BaseDnsServer
 from .dns_rules import DnsAction
@@ -20,18 +21,42 @@ type DnsReturnCode = Literal[
     "rcode://not_implemented",
     "rcode://refused",
 ]
-type DnsStrategy = Literal["prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"]
+type DnsStrategy = Literal[
+    "as_is", "prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"
+]
+
+
+@define
+class OptimisticCache(AbstractSingBox):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/#optimistic
+    """
+
+    enabled: bool | None = None
+    """Enable optimistic DNS caching."""
+    timeout: str | None = None
+    """Maximum time after expiry that a stale cache entry can be returned."""
 
 
 @define
 class DNS(AbstractSingBox):
     """
-    Ref: https://sing-box.sagernet.org/configuration/dns/
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/
     """
 
-    servers: Sequence[BaseDnsServer] | None
+    servers: Sequence[DnsServer] | None = None
+    """DNS servers available for resolution."""
+    fakeip: LegacyFakeIP | None = field(
+        default=None, metadata=version_info(deprecated=(1, 12, 0), removed=(1, 14, 0))
+    )
+    """Legacy global FakeIP configuration."""
 
     rules: Sequence[DnsAction] | None = None
+    """Ordered rules for selecting or modifying DNS responses."""
 
     final: str | BaseDnsServer | None = field(default=None, converter=maybe_to_tag)
     """
@@ -57,25 +82,25 @@ class DNS(AbstractSingBox):
     Disable dns cache expire.
     """
 
-    # independent_cache: bool | None = None
-    # """
-    # Make each DNS server's cache independent for special purposes.
-    # If enabled, will slightly degrade performance.
+    independent_cache: bool | None = field(
+        default=None, metadata=version_info(deprecated=(1, 14, 0), removed=(1, 16, 0))
+    )
+    """
+    Make each DNS server's cache independent for special purposes. If enabled, will slightly degrade performance.
+    """
 
-    # > Deprecated in sing-box 1.14.0
-    # >
-    # > `independent_cache` is deprecated and will be removed in sing-box 1.14.0.
-    # """
-
-    cache_capacity: int | None = None
+    cache_capacity: int | None = field(
+        default=None, metadata=version_info(since=(1, 11, 0))
+    )
     """
     LRU cache capacity.
 
     Value less than 1024 will be ignored.
     """
 
-    # pyrefly: ignore [implicit-any-type-argument]
-    optimistic: bool | dict | None = None
+    optimistic: bool | OptimisticCache | None = field(
+        default=None, metadata=version_info(since=(1, 14, 0))
+    )
     """
     > [!NEW] Since sing-box 1.14.0
 
@@ -93,7 +118,8 @@ class DNS(AbstractSingBox):
     ```
     """
 
-    timeout: str | None = None
+    timeout: str | None = field(default=None, metadata=version_info(since=(1, 14, 0)))
+    """The maximum time an expired cache entry can be served optimistically."""
 
     # Stores a reverse mapping of IP addresses after responding to a DNS query
     # in order to provide domain names when routing.
@@ -103,13 +129,21 @@ class DNS(AbstractSingBox):
     # environments such as macOS, where DNS is proxied and cached by
     # the system.
     reverse_mapping: bool | None = None
+    """
+    Stores a reverse mapping of IP addresses after responding to a DNS query in order to provide domain names when routing.
+    """
 
     # > Since `sing-box`  1.9.0
     #
     # Append a `edns0-subnet`` OPT extra record with the specified IP address to every query by default.
     #
     # Can be overrides by `servers.[].client_subnet`` or `rules.[].client_subnet`.
-    client_subnet: str | None = None
+    client_subnet: str | None = field(
+        default=None, metadata=version_info(since=(1, 9, 0))
+    )
+    """
+    Append a `edns0-subnet` OPT extra record with the specified IP prefix to every query by default.
+    """
 
 
 # @define
@@ -146,10 +180,8 @@ class DNS(AbstractSingBox):
 
 
 @define
-class LocalDnsServer(BaseDnsServer):
+class LocalDnsServer(DialFieldsMixin, BaseDnsServer):
     """
-    Ref: https://sing-box.sagernet.org/configuration/dns/server/local/
-
     ```json
     {
       "type": "local",
@@ -157,22 +189,38 @@ class LocalDnsServer(BaseDnsServer):
       // Dial Fields
     }
     ```
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/local/
     """
 
+    neighbor_domain: str | list[str] | None = field(
+        default=None, metadata=version_info(since=(1, 14, 0))
+    )
+    """Domain suffixes eligible for local neighbor name resolution."""
+
+    prefer_go: bool | None = field(
+        default=None, metadata=version_info(since=(1, 13, 0))
+    )
+    """Prefer the Go resolver over the native system resolver when available."""
+
     type: Literal["local"] = "local"
+    """Selects `local` for the `type` field."""
 
 
 @define(slots=False)
 class _BaseConn(BaseDnsServer):
     server: str
+    """The address of the DNS server."""
+
     server_port: int | None = None
+    """The port of the DNS server."""
 
 
 @define
 class UdpDnsServer(DialFieldsMixin, _BaseConn):
     """
-    Ref: https://sing-box.sagernet.org/configuration/dns/server/udp/
-
     ```json
     {
         "type": "udp",
@@ -184,16 +232,19 @@ class UdpDnsServer(DialFieldsMixin, _BaseConn):
         // Dial Fields
     }
     ```
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/udp/
     """
 
     type: Literal["udp"] = "udp"
+    """Selects `udp` for the `type` field."""
 
 
 @define
 class TlsDnsServer(DialFieldsMixin, _BaseConn):
     """
-    Ref: https://sing-box.sagernet.org/configuration/dns/server/udp/
-
     ```json
     {
         "type": "udp",
@@ -207,18 +258,24 @@ class TlsDnsServer(DialFieldsMixin, _BaseConn):
         // Dial Fields
     }
     ```
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/tls/
     """
 
     tls: OutboundTLS | None = None
+    """
+    TLS configuration, see [TLS](https://sing-box.sagernet.org/configuration/shared/tls/#outbound).
+    """
 
     type: Literal["tls"] = "tls"
+    """Selects `tls` for the `type` field."""
 
 
 @define
 class QuicDnsServer(DialFieldsMixin, _BaseConn):
     """
-    Ref: https://sing-box.sagernet.org/configuration/dns/server/quic/
-
     ```json
     {
         "type": "quic",
@@ -232,17 +289,24 @@ class QuicDnsServer(DialFieldsMixin, _BaseConn):
         // Dial Fields
     }
     ```
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/quic/
     """
 
     tls: OutboundTLS | None = None
+    """
+    TLS configuration, see [TLS](https://sing-box.sagernet.org/configuration/shared/tls/#outbound).
+    """
+
     type: Literal["quic"] = "quic"
+    """Selects `quic` for the `type` field."""
 
 
 @define
 class HttpsDnsServer(DialFieldsMixin, _BaseConn):
     """
-    Ref: https://sing-box.sagernet.org/configuration/dns/server/https/
-
     ```json
     {
         "type": "https",
@@ -259,20 +323,33 @@ class HttpsDnsServer(DialFieldsMixin, _BaseConn):
         // Dial Fields
     }
     ```
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/https/
     """
 
+    method: str | None = None
+    """HTTP method for DNS-over-HTTPS requests."""
+
     path: str | None = None
+    """The path of the DNS server."""
+
     headers: dict[str, str] | None = None
+    """Additional headers to be sent to the DNS server."""
+
     tls: OutboundTLS | None = None
+    """
+    TLS configuration, see [TLS](https://sing-box.sagernet.org/configuration/shared/tls/#outbound).
+    """
 
     type: Literal["https"] = "https"
+    """Selects `https` for the `type` field."""
 
 
 @define
 class H3DnsServer(DialFieldsMixin, _BaseConn):
     """
-    Ref: https://sing-box.sagernet.org/configuration/dns/server/http3/
-
     ```json
     {
         "type": "h3",
@@ -289,20 +366,33 @@ class H3DnsServer(DialFieldsMixin, _BaseConn):
         // Dial Fields
     }
     ```
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/http3/
     """
 
+    method: str | None = None
+    """HTTP method for DNS-over-HTTP/3 requests."""
+
     path: str | None = None
+    """The path of the DNS server."""
+
     headers: dict[str, str] | None = None
+    """Additional headers to be sent to the DNS server."""
+
     tls: OutboundTLS | None = None
+    """
+    TLS configuration, see [TLS](https://sing-box.sagernet.org/configuration/shared/tls/#outbound).
+    """
 
     type: Literal["h3"] = "h3"
+    """Selects `h3` for the `type` field."""
 
 
 @define
 class FakeIPDnsServer(BaseDnsServer):
     """
-    Ref: https://sing-box.sagernet.org/configuration/dns/server/fakeip/
-
     ```json
     {
       "dns": {
@@ -318,15 +408,235 @@ class FakeIPDnsServer(BaseDnsServer):
       }
     }
     ```
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/fakeip/
     """
 
     inet4_range: str | None = None
+    """IPv4 address range for FakeIP."""
+
     inet6_range: str | None = None
+    """IPv6 address range for FakeIP."""
+
     type: Literal["fakeip"] = "fakeip"
+    """Selects `fakeip` for the `type` field."""
+
+
+@define
+class DhcpDnsServer(DialFieldsMixin, BaseDnsServer):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/dhcp/
+    """
+
+    prefer_go: bool | None = None
+    """Prefer the Go resolver over the native system resolver when available."""
+
+    neighbor_domain: str | list[str] | None = None
+    """Domain suffixes eligible for local neighbor name resolution."""
+
+    interface: str | None = None
+    """Interface name to listen on."""
+
+    type: Literal["dhcp"] = "dhcp"
+    """Selects `dhcp` for the `type` field."""
+
+
+@define
+class HostsDnsServer(BaseDnsServer):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/hosts/
+    """
+
+    path: str | list[str] | None = None
+    """List of paths to hosts files."""
+
+    predefined: dict[str, str | list[str]] | None = None
+    """Predefined hosts."""
+
+    type: Literal["hosts"] = "hosts"
+    """Selects `hosts` for the `type` field."""
+
+
+@define
+class MdnsDnsServer(DialFieldsMixin, BaseDnsServer):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/mdns/
+    """
+
+    __version_info__: ClassVar[VersionInfo] = {"since": (1, 14, 0)}
+
+    prefer_go: bool | None = None
+    """Prefer the Go resolver over the native system resolver when available."""
+
+    neighbor_domain: str | list[str] | None = None
+    """Domain suffixes eligible for local neighbor name resolution."""
+
+    interface: str | list[str] | None = None
+    """List of network interface names to send mDNS queries on."""
+
+    type: Literal["mdns"] = "mdns"
+    """Selects `mdns` for the `type` field."""
+
+
+@define
+class OpenconnectDnsServer(BaseDnsServer):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/openconnect/
+    """
+
+    __version_info__: ClassVar[VersionInfo] = {"since": (1, 14, 0)}
+
+    endpoint: str | None = None
+    """
+    The tag of the [OpenConnect Endpoint](https://sing-box.sagernet.org/configuration/endpoint/openconnect).
+    """
+
+    accept_default_resolvers: bool | None = None
+    """Accept the general resolvers pushed by the VPN server for unmatched queries."""
+
+    accept_search_domain: bool | None = None
+    """
+    When enabled and pushed search domains are available, single-label queries (for example, `intranet`) are retried with each search domain until one resolves.
+    """
+
+    type: Literal["openconnect"] = "openconnect"
+    """Selects `openconnect` for the `type` field."""
+
+
+@define
+class OpenvpnDnsServer(BaseDnsServer):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/openvpn/
+    """
+
+    __version_info__: ClassVar[VersionInfo] = {"since": (1, 14, 0)}
+
+    endpoint: str | None = None
+    """
+    The tag of the [OpenVPN Client Endpoint](https://sing-box.sagernet.org/configuration/endpoint/openvpn-client).
+    """
+
+    accept_default_resolvers: bool | None = None
+    """
+    Use pushed resolvers for queries that do not match a pushed `resolve-domains`, `DOMAIN-ROUTE`, or search-domain suffix.
+    """
+
+    accept_search_domain: bool | None = None
+    """
+    When enabled and pushed search domains are available, single-label queries (for example, `intranet`) are retried with each search domain until one resolves.
+    """
+
+    type: Literal["openvpn"] = "openvpn"
+    """Selects `openvpn` for the `type` field."""
+
+
+@define
+class ResolvedDnsServer(BaseDnsServer):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/resolved/
+    """
+
+    service: str | None = None
+    """
+    The tag of the [Resolved Service](https://sing-box.sagernet.org/configuration/service/resolved).
+    """
+
+    accept_default_resolvers: bool | None = None
+    """
+    Indicates whether the default DNS resolvers should be accepted for fallback queries in addition to matching domains.
+    """
+
+    type: Literal["resolved"] = "resolved"
+    """Selects `resolved` for the `type` field."""
+
+
+@define
+class TailscaleDnsServer(BaseDnsServer):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/tailscale/
+    """
+
+    endpoint: str | None = None
+    """
+    The tag of the [Tailscale Endpoint](https://sing-box.sagernet.org/configuration/endpoint/tailscale).
+    """
+
+    accept_default_resolvers: bool | None = None
+    """
+    Indicates whether default DNS resolvers should be accepted for fallback queries in addition to MagicDNS.
+    """
+
+    accept_search_domain: bool | None = field(
+        default=None, metadata=version_info(since=(1, 14, 0))
+    )
+    """
+    When enabled, single-label queries (e.g. `my-device`) are retried against each Tailscale search domain until one resolves.
+    """
+
+    type: Literal["tailscale"] = "tailscale"
+    """Selects `tailscale` for the `type` field."""
+
+
+@define
+class TcpDnsServer(DialFieldsMixin, BaseDnsServer):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/server/tcp/
+    """
+
+    server: str | None = None
+    """The address of the DNS server."""
+
+    server_port: int | None = None
+    """The port of the DNS server."""
+
+    type: Literal["tcp"] = "tcp"
+    """Selects `tcp` for the `type` field."""
+
+
+@define
+class LegacyFakeIP(AbstractSingBox):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/dns/fakeip/
+    """
+
+    enabled: bool | None = None
+    """Enable FakeIP service."""
+    inet4_range: str | None = None
+    """IPv4 address range for FakeIP."""
+    inet6_range: str | None = None
+    """IPv6 address range for FakeIP."""
 
 
 type DnsServer = (
-    LocalDnsServer
+    DhcpDnsServer
+    | HostsDnsServer
+    | MdnsDnsServer
+    | OpenconnectDnsServer
+    | OpenvpnDnsServer
+    | ResolvedDnsServer
+    | TailscaleDnsServer
+    | TcpDnsServer
+    | LocalDnsServer
     | UdpDnsServer
     | TlsDnsServer
     | QuicDnsServer

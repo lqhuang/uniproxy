@@ -15,11 +15,21 @@ dependencies = ["attrs", "tomlkit", "ruamel.yaml", 'xattrs']
 [dependency-groups]
 dev = [
     "mypy>=1.11.2",
+    "pyrefly>=1.5.0",
     "pytest>=9.0.3",
+    "pytest-cov>=7.1.0",
     "ruff>=0.8.0",
     "typing-extensions>=4.12.2",
 ]
+all = [{ include-group = "dev" }]
 
+[tool.coverage.run]
+source = ["src/uniproxy"]
+branch = true
+
+[tool.coverage.report]
+include_namespace_packages = true
+show_missing = true
 
 [tool.ruff.format]
 docstring-code-format = true
