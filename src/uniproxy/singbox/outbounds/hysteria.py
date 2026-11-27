@@ -1,33 +1,18 @@
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from typing import Any, ClassVar, Literal, NewType, TypeGuard, assert_never
-from uniproxy.typing import ServerAddress, ShadowsocksCipher
+from collections.abc import Sequence
+from typing import Literal
 
 from attrs import define, field
 
-from uniproxy.singbox.http_clients import HttpClientTag, from_http_client_or_tagstr
-from uniproxy.uniproxy.typing import VmessCipher
-from uniproxy.versions import VersionInfo, version_info
+from uniproxy.singbox.http_clients import (
+    HttpClientTag,
+    maybe_from_http_client_or_tagstr,
+)
 
 from ..base import AbstractSingBox, BaseOutbound
-from ..http_clients import HttpClient
-from ..shared import (
-    DialableMixin,
-    DialFieldsMixin,
-    HttpTransportFieldsMixin,
-    OutboundMultiplex,
-    OutboundTLS,
-    UdpOverTcp,
-    V2RayTransport,
-)
+from ..shared import DialableMixin, DialFieldsMixin, Hysteria2Obfs, OutboundTLS
 from ..typing import Network
-from .core import (
-    OutboundTag,
-    from_outbound_or_tagstr,
-    map_from_outbound_or_tagstr,
-    maybe_from_outbound_or_tagstr,
-)
 
 
 @define(slots=False)
@@ -156,49 +141,9 @@ class Hysteria2Realm(AbstractSingBox):
     port_mapping: Hysteria2RealmPortMapping | None = None
     """Maintain a UDP port mapping on the local gateway via UPnP or NAT-PMP."""
     http_client: HttpClientTag | None = field(
-        default=None, converter=from_http_client_or_tagstr
+        default=None, converter=maybe_from_http_client_or_tagstr
     )
     """HTTP client used to talk to the realm."""
-
-
-@define(slots=False)
-class _BaseHysteria2Obfs(AbstractSingBox):
-    """
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/outbound/hysteria2/#obfstype
-    """
-
-    password: str
-    """QUIC traffic obfuscator password."""
-
-
-class Hysteria2SalamanderObfs(_BaseHysteria2Obfs):
-    """
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/outbound/hysteria2/#obfstype
-    """
-
-    type: Literal["salamander"] = "salamander"
-
-
-class Hysteria2GeckoObfs(_BaseHysteria2Obfs):
-    """
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/outbound/hysteria2/#obfstype
-    """
-
-    min_packet_size: int | None = None
-    """Minimum on-wire packet size in bytes. Gecko only."""
-    max_packet_size: int | None = None
-    """Maximum on-wire packet size in bytes. Gecko only."""
-
-    type: Literal["gecko"] = "gecko"
-
-
-type Hysteria2Obfs = Hysteria2SalamanderObfs | Hysteria2GeckoObfs
 
 
 @define(slots=True)

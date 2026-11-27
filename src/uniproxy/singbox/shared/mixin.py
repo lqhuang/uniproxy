@@ -11,49 +11,63 @@ from uniproxy.utils import maybe_to_tag
 from uniproxy.versions import version_info
 
 from ..base import BaseDnsServer, BaseInbound, BaseOutbound
-from .common import DomainResolver, DomainResolverMap, TcpBrutal
+from ..typing import NatBehavior
+from .common import DomainResolver, DomainResolverMap
 
 
 @define(slots=False)
 class ListenableMixin:
     listen: str
     """Listen address."""
+
     listen_port: int
     """Listen port."""
 
 
 @define(slots=False)
-class HttpTransportFieldsMixin:
-    """HTTP/2 and HTTP/3 tuning on the HTTP inbound and outbound (not HTTP clients)."""
+class DialableMixin:
+    server: str
+    """The server address."""
 
-    connection_receive_window: int | str | None = field(
-        default=None, metadata=version_info(since=(1, 15, 0))
-    )
-    """HTTP2 connection-level flow-control receive window size."""
-    disable_path_mtu_discovery: bool | None = field(
-        default=None, metadata=version_info(since=(1, 15, 0))
-    )
-    """Disable QUIC path MTU discovery."""
-    idle_timeout: str | None = field(
-        default=None, metadata=version_info(since=(1, 15, 0))
-    )
+    server_port: int
+    """The server port."""
+
+
+@define(slots=False)
+class Http2FieldsMixin:
+    idle_timeout: str | None = None
     """Idle connection timeout, in golang's Duration format."""
-    initial_packet_size: int | None = field(
-        default=None, metadata=version_info(since=(1, 15, 0))
-    )
-    """Initial QUIC packet size."""
-    keep_alive_period: str | None = field(
-        default=None, metadata=version_info(since=(1, 15, 0))
-    )
+
+    keep_alive_period: str | None = None
     """Keep alive period, in golang's Duration format."""
-    max_concurrent_streams: int | None = field(
-        default=None, metadata=version_info(since=(1, 15, 0))
-    )
+
+    stream_receive_window: int | str | None = None
+    """
+    HTTP2 stream-level flow-control receive window size.
+
+    Accepts memory size format, e.g. `"64 MB"`.
+    """
+
+    connection_receive_window: int | str | None = None
+    """
+    HTTP2 connection-level flow-control receive window size.
+
+    Accepts memory size format, e.g. `"64 MB"`.
+    """
+
+    max_concurrent_streams: int | None = None
     """Maximum concurrent streams per connection."""
-    stream_receive_window: int | str | None = field(
-        default=None, metadata=version_info(since=(1, 15, 0))
-    )
-    """HTTP2 stream-level flow-control receive window size."""
+
+
+@define(slots=False)
+class QuicFieldsMixin(Http2FieldsMixin):
+    """QUIC (HTTP/3) fields on the HTTP inbound and outbound (not HTTP clients)."""
+
+    initial_packet_size: int | None = None
+    """Initial QUIC packet size."""
+
+    disable_path_mtu_discovery: bool | None = None
+    """Disable QUIC path MTU discovery."""
 
 
 @define(slots=False)
@@ -290,3 +304,43 @@ class DialFieldsMixin:
     def __attrs_post_init__(self):
         if self.detour and self.bind_interface:
             raise ValueError("'detour' and 'bind_interface' are mutually exclusive.")
+
+
+@define(slots=False)
+class UdpNatFieldsMixin:
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/shared/udp-nat/
+    """
+
+    udp_timeout: str | int | None = None
+    """
+    UDP NAT expiration time.
+
+    `5m` will be used by default.
+    """
+
+    udp_mapping: NatBehavior | None = None
+    """
+    UDP NAT mapping behavior.
+
+    `endpoint_independent` is used by default.
+    """
+
+    udp_filtering: NatBehavior | None = None
+    """
+    UDP NAT filtering behavior.
+
+    `endpoint_independent` is used by default.
+    """
+    udp_nat_max: int | None = None
+    """
+    Maximum number of UDP NAT sessions.
+
+    When the limit is reached, the least recently used session is closed.
+
+    When unset or set to `0`, `4096` is used on iOS. On other platforms, a
+    value from `4096` to `16384` is selected based on total memory; `16384` is
+    used if total memory cannot be detected.
+    """

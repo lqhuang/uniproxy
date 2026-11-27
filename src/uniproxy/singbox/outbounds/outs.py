@@ -6,7 +6,10 @@ from uniproxy.typing import ServerAddress, ShadowsocksCipher
 
 from attrs import define, field
 
-from uniproxy.singbox.http_clients import HttpClientTag, from_http_client_or_tagstr
+from uniproxy.singbox.http_clients import (
+    HttpClientTag,
+    maybe_from_http_client_or_tagstr,
+)
 from uniproxy.uniproxy.typing import VmessCipher
 from uniproxy.versions import VersionInfo, version_info
 
@@ -15,9 +18,9 @@ from ..http_clients import HttpClient
 from ..shared import (
     DialableMixin,
     DialFieldsMixin,
-    HttpTransportFieldsMixin,
     OutboundMultiplex,
     OutboundTLS,
+    QuicFieldsMixin,
     UdpOverTcp,
     V2RayTransport,
 )
@@ -89,7 +92,7 @@ class _HttpMixin:
 
 @define
 class HttpOutbound(
-    HttpTransportFieldsMixin, DialFieldsMixin, _HttpMixin, DialableMixin, BaseOutbound
+    QuicFieldsMixin, DialFieldsMixin, _HttpMixin, DialableMixin, BaseOutbound
 ):
     """
     Outbound that connects through an HTTP CONNECT proxy.
@@ -736,7 +739,7 @@ class _TailcatMixin:
     """Custom DERP servers, see [derp_servers](https://sing-box.sagernet.org/configuration/inbound/tailcat/#derp_servers) in Tailcat inbound."""
 
     http_client: HttpClientTag | None = field(
-        default=None, converter=from_http_client_or_tagstr
+        default=None, converter=maybe_from_http_client_or_tagstr
     )
     """HTTP client used to fetch the DERP map."""
 

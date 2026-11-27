@@ -5,25 +5,44 @@ from typing import Literal
 
 from attrs import define, field
 
-from uniproxy.utils import maybe_map_to_tag
+from uniproxy.utils import maybe_to_tag
+from uniproxy.versions import version_info
 
-from .base import AbstractSingBox, BaseDnsServer, BaseOutbound, BaseRuleSet
-from .http_clients import HttpClient
+from .base import AbstractSingBox, BaseDnsServer, BaseRuleSet
+from .http_clients import HttpClientTag, maybe_from_http_client_or_tagstr
+from .outbounds import OutboundTag, maybe_from_outbound_or_tagstr
 from .route_rules import RouteAction
+from .shared.common import DomainResolver
+from .shared.headless import HeadlessRuleT
 
 
 @define(hash=True)
 class InlineRuleSet(BaseRuleSet):
-    rules: Sequence[RouteAction]
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/rule-set/#inline-fields
+    """
+
+    rules: Sequence[HeadlessRuleT]
+    """List of Headless Rule."""
 
     type: Literal["inline"] = "inline"
 
 
 @define(hash=True)
 class LocalRuleSet(BaseRuleSet):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/rule-set/#local-fields
+    """
+
     path: str
+    """File path of rule-set."""
 
     format: Literal["binary", "source"]
+    """Format of rule-set file, `source` or `binary`."""
 
     type: Literal["local"] = "local"
 
@@ -40,11 +59,28 @@ class LocalRuleSet(BaseRuleSet):
 
 @define(hash=True)
 class RemoteRuleSet(BaseRuleSet):
-    url: str
-    format: Literal["binary", "source"] | None = None
+    """
+    References:
 
-    update_interval: float | None = None
-    http_client: HttpClient | None = field(default=None, converter=maybe_map_to_tag)
+    1. https://sing-box.sagernet.org/configuration/rule-set/#remote-fields
+    """
+
+    url: str
+    """Download URL of rule-set."""
+
+    format: Literal["binary", "source"] | None = None
+    """Format of rule-set file, `source` or `binary`."""
+
+    initial_path: str | None = None
+    """File path of the initial rule-set content."""
+
+    update_interval: str | None = None
+    """Update interval of rule-set."""
+
+    http_client: HttpClientTag | None = field(
+        default=None, converter=maybe_from_http_client_or_tagstr
+    )
+    """HTTP Client for downloading rule-set."""
 
     # download_detour: BaseOutbound | str | None = field(
     #     default=None, converter=maybe_to_str
@@ -81,13 +117,21 @@ type RuleSet = InlineRuleSet | LocalRuleSet | RemoteRuleSet
 
 @define
 class Route(AbstractSingBox):
-    rules: Sequence[RouteAction]
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/route/
+    """
+
+    rules: Sequence[RouteAction] | None = None
     """List of [[Rule]]"""
 
-    rule_set: Sequence[RuleSet] | None = field(default=None)
+    rule_set: Sequence[RuleSet] | None = None
     """List of [[rule-set]]"""
 
-    final: BaseOutbound | str | None = field(default=None, converter=maybe_map_to_tag)
+    final: OutboundTag | None = field(
+        default=None, converter=maybe_from_outbound_or_tagstr
+    )
     """Default outbound tag. the first outbound will be used if empty."""
 
     auto_detect_interface: bool | None = None
@@ -115,7 +159,10 @@ class Route(AbstractSingBox):
     Takes no effect if `auto_detect_interface` is set.
     """
 
-    default_mark: int | None = None
+    # FIXME: Add platform-specific features flag (only supported on Linux)
+    default_mark: int | None = field(
+        default=None, metadata=version_info(platforms={"linux": {"since": (1, 14, 0)}})
+    )
     """
     > [!WARN] Only supported on Linux.
 
@@ -124,25 +171,49 @@ class Route(AbstractSingBox):
     Takes no effect if `outbound.routing_mark` is set.
     """
 
-    default_http_client: HttpClient | str | None = field(
-        default=None, converter=maybe_map_to_tag
+    default_http_client: HttpClientTag | None = field(
+        default=None, converter=maybe_from_http_client_or_tagstr
     )
     """
-    > [!NEW] Since sing-box 1.14.0
-
     Tag of the default HTTP Client used by remote rule-sets.
 
     If empty and `http_clients` is defined, the first HTTP client is used.
     """
 
-    default_domain_resolver: BaseDnsServer | str | None = field(
-        default=None, converter=maybe_map_to_tag
+    default_domain_resolver: BaseDnsServer | DomainResolver | str | None = field(
+        default=None, converter=maybe_to_tag
     )
-    """
-    > [!NEW] Since sing-box 1.12.0
+    """Tag of target DNS server."""
 
-    Tag of target DNS server.
+    find_process: bool | None = None
+    """
+    Enable process search for logging when no `process_name`, `process_path`, `package_name`, `user` or `user_id` rules exist.
     """
 
-    network_strategy: Literal["default", "hybrid", "fallback"] | None = None
-    default_network_type: Literal["wifi", "cellular", "ethernet", "other"] | None = None
+    find_neighbor: bool | None = None
+    """
+    Enable neighbor resolution for logging when no `source_mac_address` or `source_hostname` rules exist.
+    """
+
+    dhcp_lease_files: str | Sequence[str] | None = None
+    """Custom DHCP lease file paths for hostname and MAC address resolution."""
+
+    default_network_strategy: Literal["default", "hybrid", "fallback"] | None = None
+    """
+    See [Dial Fields](https://sing-box.sagernet.org/configuration/shared/dial/#network_strategy) for details.
+    """
+
+    default_network_type: str | Sequence[str] | None = None
+    """
+    See [Dial Fields](https://sing-box.sagernet.org/configuration/shared/dial/#network_type) for details.
+    """
+
+    default_fallback_network_type: str | Sequence[str] | None = None
+    """
+    See [Dial Fields](https://sing-box.sagernet.org/configuration/shared/dial/#fallback_network_type) for details.
+    """
+
+    default_fallback_delay: str | None = None
+    """
+    See [Dial Fields](https://sing-box.sagernet.org/configuration/shared/dial/#fallback_delay) for details.
+    """

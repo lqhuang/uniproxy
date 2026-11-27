@@ -10,7 +10,7 @@ from uniproxy.abc import BaseTaggable
 from uniproxy.utils import to_tag
 from uniproxy.versions import VersionInfo
 
-from ..base import AbstractSingBox, BaseDnsServer, BaseInbound, BaseOutbound
+from ..base import AbstractSingBox, BaseDnsServer
 
 if TYPE_CHECKING:
     from ..dns import DnsStrategy
@@ -293,6 +293,7 @@ class UdpOverTcp(TypedDict):
 
     enabled: bool | None
     """Enable the UDP over TCP protocol."""
+
     version: Literal[1, 2] | None
     """The protocol version, `1` or `2`. Version `2` is used by default."""
 
@@ -341,3 +342,43 @@ class UnshareNetworkNamespace(_BaseNetworkNamespace):
 
 
 type NetworkNamespace = DefaultNetworkNamespace | UnshareNetworkNamespace
+
+
+@define(slots=False)
+class _BaseHysteria2Obfs(AbstractSingBox):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/outbound/hysteria2/#obfstype
+    """
+
+    password: str
+    """QUIC traffic obfuscator password."""
+
+
+class Hysteria2SalamanderObfs(_BaseHysteria2Obfs):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/outbound/hysteria2/#obfstype
+    """
+
+    type: Literal["salamander"] = "salamander"
+
+
+class Hysteria2GeckoObfs(_BaseHysteria2Obfs):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/outbound/hysteria2/#obfstype
+    """
+
+    min_packet_size: int | None = None
+    """Minimum on-wire packet size in bytes. Gecko only."""
+    max_packet_size: int | None = None
+    """Maximum on-wire packet size in bytes. Gecko only."""
+
+    type: Literal["gecko"] = "gecko"
+
+
+type Hysteria2Obfs = Hysteria2SalamanderObfs | Hysteria2GeckoObfs

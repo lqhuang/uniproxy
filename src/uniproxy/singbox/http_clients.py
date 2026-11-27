@@ -11,6 +11,8 @@ from uniproxy.versions import VersionInfo
 from .base import AbstractSingBox
 from .shared import DialFieldsMixin, OutboundTLS
 
+HttpClientTag = NewType("HttpClientTag", str)
+
 
 @define(slots=False)
 class BaseHttpClient(BaseTaggable, AbstractSingBox):
@@ -148,10 +150,10 @@ class Http3Client(DialFieldsMixin, Http2FieldsMixin, QuicFieldsMixin, BaseHttpCl
 
 type HttpClient = Http1Client | Http2Client | Http3Client
 
-HttpClientTag = NewType("HttpClientTag", str)
 
-
-def from_http_client_or_tagstr(x: HttpClient | str | None) -> HttpClientTag | None:
+def maybe_from_http_client_or_tagstr(
+    x: HttpClient | str | None,
+) -> HttpClientTag | None:
     match x:
         case None:
             return None

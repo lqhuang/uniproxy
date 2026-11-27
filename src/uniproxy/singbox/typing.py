@@ -11,6 +11,10 @@ type LogLevel = Literal[
     "trace", "debug", "info", "warn", "warning", "error", "fatal", "panic"
 ]
 
+type NatBehavior = Literal[
+    "endpoint_independent", "address_dependent", "address_and_port_dependent"
+]
+
 type TunStack = Literal["system", "gvisor", "mixed"]
 type InboundType = Literal[
     "direct",
