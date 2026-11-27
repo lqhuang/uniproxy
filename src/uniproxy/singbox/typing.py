@@ -64,6 +64,8 @@ type OutboundType = ProtocolOutboundType | GroupOutboundType
 
 type TLSVersion = Literal["1.0", "1.1", "1.2", "1.3"]
 
+type TcpCongestionControl = Literal["bbr", "cubic", "reno"]
+type Hysteria2BbrProfile = Literal["conservative", "standard", "aggressive"]
 
 # Shared
 SNIFF_PROTOCOLS = {

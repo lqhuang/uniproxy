@@ -130,21 +130,6 @@ type DNS01Challenge = (
 
 
 @define
-class Fallback(AbstractSingBox):
-    """
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/trojan/#fallback
-    """
-
-    server: ServerAddress
-    """Address of the fallback server."""
-
-    server_port: int
-    """Port of the fallback server."""
-
-
-@define
 class ECH(AbstractSingBox):
     enabled: bool | None = None
     pq_signature_schemes_enabled: bool | None = None

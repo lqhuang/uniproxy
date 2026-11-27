@@ -1,7 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any, ClassVar, Literal, TypeGuard
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    ClassVar,
+    Literal,
+    NewType,
+    TypeGuard,
+    assert_never,
+    override,
+)
 from uniproxy.typing import ServerAddress, ShadowsocksCipher
 
 from attrs import define, field
@@ -13,25 +22,70 @@ from uniproxy.singbox.http_clients import (
 from uniproxy.uniproxy.typing import VmessCipher
 from uniproxy.versions import VersionInfo, version_info
 
-from ..base import AbstractSingBox, BaseOutbound
-from ..http_clients import HttpClient
-from ..shared import (
-    DialableMixin,
-    DialFieldsMixin,
-    OutboundMultiplex,
-    OutboundTLS,
-    QuicFieldsMixin,
-    UdpOverTcp,
-    V2RayTransport,
+from .base import AbstractSingBox, BaseOutbound
+from .shared.common import OutboundMultiplex, UdpOverTcp
+from .shared.hysteria import Hysteria2Obfs, Hysteria2Realm
+from .shared.mixin import DialableMixin, DialFieldsMixin, QuicFieldsMixin
+from .shared.tls import OutboundTLS
+from .shared.transport import V2RayTransport
+from .typing import Hysteria2BbrProfile, Network
+
+__all__ = (  # noqa: RUF022
+    # main
+    "OutboundTag",
+    "from_outbound_or_tagstr",
+    "map_from_outbound_or_tagstr",
+    "maybe_from_outbound_or_tagstr",
+    # main outbounds
+    "AnyTLSOutbound",
+    "BridgeOutbound",
+    "DirectOutbound",
+    "HttpOutbound",
+    "Hysteria2Outbound",
+    "HysteriaOutbound",
+    "NaiveOutbound",
+    "SelectorOutbound",
+    "ShadowTLSOutbound",
+    "ShadowsocksOutbound",
+    "SnellOutbound",
+    "SocksOutbound",
+    "SshOutbound",
+    "TailcatOutbound",
+    "TorOutbound",
+    "TrojanOutbound",
+    "TuicOutbound",
+    "UrlTestOutbound",
+    "VlessOutbound",
+    "VmessOutbound",
 )
-from ..typing import Network
-from .core import (
-    OutboundTag,
-    from_outbound_or_tagstr,
-    map_from_outbound_or_tagstr,
-    maybe_from_outbound_or_tagstr,
-)
-from .hysteria import Hysteria2Outbound, HysteriaOutbound
+
+OutboundTag = NewType("OutboundTag", str)
+
+
+def from_outbound_or_tagstr(x: Outbound | str) -> OutboundTag:
+    match x:
+        case BaseOutbound() as o:
+            return OutboundTag(o.to_tag)
+        case str():
+            return OutboundTag(x)
+        case _:
+            assert_never(x)
+
+
+def maybe_from_outbound_or_tagstr(x: Outbound | str | None) -> OutboundTag | None:
+    match x:
+        case None:
+            return None
+        case BaseOutbound() as o:
+            return OutboundTag(o.to_tag)
+        case str():
+            return OutboundTag(x)
+        case _:
+            assert_never(x)
+
+
+def map_from_outbound_or_tagstr(xs: Sequence[Outbound | str]) -> Sequence[OutboundTag]:
+    return tuple(from_outbound_or_tagstr(i) for i in xs)
 
 
 @define(slots=False)
@@ -368,6 +422,71 @@ class NaiveOutbound(DialFieldsMixin, _NaiveMixin, DialableMixin, BaseOutbound):
     """
 
     type: Literal["naive"] = "naive"
+
+
+@define(slots=False)
+class _HysteriaMixin:
+    server: str
+    """The server address."""
+
+    up: int | str
+    """Upload bandwidth limit with an explicit unit, such as `100 Mbps`."""
+
+    up_mbps: int
+    """Upload bandwidth limit in megabits per second."""
+
+    down: int | str
+    """Download bandwidth limit with an explicit unit, such as `100 Mbps`."""
+
+    down_mbps: int
+    """Download bandwidth limit in megabits per second."""
+
+    tls: OutboundTLS
+    """Client-side TLS settings for the remote connection."""
+
+    server_port: int | None = None
+    """The server port."""
+
+    server_ports: Sequence[str] | None = None
+    """Server port range list."""
+
+    hop_interval: str | None = None
+    """Port hopping interval."""
+
+    obfs: str | None = None
+    """Obfuscated password."""
+
+    auth: str | Sequence[int] | None = None
+    """Authentication password, in base64."""
+
+    auth_str: str | None = None
+    """Authentication password."""
+
+    network: Network | None = None
+    """Enabled network."""
+
+
+@define()
+class HysteriaOutbound(DialFieldsMixin, QuicFieldsMixin, _HysteriaMixin, BaseOutbound):
+    """
+    Outbound that connects through a Hysteria proxy.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/outbound/hysteria/
+    """
+
+    type: Literal["hysteria"] = "hysteria"
+
+    @override
+    def __attrs_post_init__(self) -> None:
+        super().__attrs_post_init__()
+        if self.server_port is None and self.server_ports is None:
+            raise ValueError("Either server_port or server_ports must be specified.")
+        if self.server_port and self.server_ports:
+            raise ValueError(
+                "Only one of server_port or server_ports can be specified."
+            )
 
 
 @define(slots=False)
@@ -869,6 +988,61 @@ class TuicOutbound(DialFieldsMixin, DialableMixin, BaseOutbound):
     """
 
     type: Literal["tuic"] = "tuic"
+
+
+@define(slots=True)
+class _Hysteria2Mixin(QuicFieldsMixin):
+    server_ports: Sequence[str] | None = None
+    """Server port range list."""
+
+    hop_interval: str | None = None
+    """Port hopping interval."""
+
+    hop_interval_max: str | None = None
+    """Maximum port hopping interval, used for randomization."""
+
+    up_mbps: int | None = None
+    """Upload bandwidth limit in megabits per second."""
+
+    down_mbps: int | None = None
+    """Download bandwidth limit in megabits per second."""
+
+    obfs: Hysteria2Obfs | None = None
+    """QUIC traffic obfuscation settings."""
+
+    password: str | None = None
+    """Authentication password."""
+
+    network: Network | None = None
+    """Enabled network."""
+
+    tls: OutboundTLS | None = None
+    """Client-side TLS settings for the remote connection."""
+
+    bbr_profile: Hysteria2BbrProfile | None = None
+    """BBR congestion control algorithm profile, one of `conservative` `standard` `aggressive`."""
+
+    brutal_debug: bool | None = None
+    """Enable debug information logging for Hysteria Brutal CC."""
+
+    disable_chrome_parrot: bool | None = None
+    """Disable Chrome QUIC fingerprint parroting."""
+
+    realm: Hysteria2Realm | None = None
+    """Connect to a Hysteria2 server through a Hysteria Realm rendezvous service."""
+
+
+@define()
+class Hysteria2Outbound(DialFieldsMixin, _Hysteria2Mixin, DialableMixin, BaseOutbound):
+    """
+    Outbound that connects through a Hysteria2 proxy.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/outbound/hysteria2/
+    """
+
+    type: Literal["hysteria2"] = "hysteria2"
 
 
 @define(slots=False)

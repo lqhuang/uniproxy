@@ -314,7 +314,7 @@ class UdpNatFieldsMixin:
     1. https://sing-box.sagernet.org/configuration/shared/udp-nat/
     """
 
-    udp_timeout: str | int | None = None
+    udp_timeout: str | None = None
     """
     UDP NAT expiration time.
 
@@ -334,6 +334,7 @@ class UdpNatFieldsMixin:
 
     `endpoint_independent` is used by default.
     """
+
     udp_nat_max: int | None = None
     """
     Maximum number of UDP NAT sessions.

@@ -1,11 +1,15 @@
 from __future__ import annotations
 
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 
 class User(TypedDict):
     """
     Used for protocols like Shadowsocks, Vmess, Trojan, etc.
+
+    1. https://sing-box.sagernet.org/configuration/inbound/shadowsocks/
+    2. https://sing-box.sagernet.org/configuration/inbound/shadowtls/#users
+    3. https://sing-box.sagernet.org/configuration/inbound/trojan/#users
     """
 
     name: str
@@ -40,19 +44,6 @@ class TuicUser(TypedDict):
     """TUIC user password"""
 
 
-class ShadowTLSUser(TypedDict):
-    """
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/shadowtls/#users
-    """
-
-    name: str
-    """Name identifying the authenticated ShadowTLS user."""
-    password: str
-    """ShadowTLS password."""
-
-
 class SnellUser(TypedDict):
     """
     References:
@@ -73,10 +64,11 @@ class TailcatUser(TypedDict):
     1. https://sing-box.sagernet.org/configuration/inbound/tailcat/#users
     """
 
-    name: str
-    """Name identifying the Tailcat peer."""
     public_key: str
     """Client public key."""
+
+    name: str | None
+    """Name identifying the Tailcat peer."""
 
 
 class HysteriaUser(TypedDict):
@@ -89,7 +81,7 @@ class HysteriaUser(TypedDict):
     name: str
     """Name identifying the authenticated Hysteria user."""
 
-    auth: str | list[int]
+    auth: str
     """Authentication password, in base64."""
 
     auth_str: str
@@ -133,12 +125,14 @@ class VlessUser(TypedDict):
     1. https://sing-box.sagernet.org/configuration/inbound/vless/#users
     """
 
-    name: str
-    """Name identifying the authenticated Vless user."""
     uuid: str
     """Vless user id."""
-    flow: str
+
+    flow: Literal["xtls-rprx-vision"] | None
     """Vless Sub-protocol."""
+
+    name: str | None
+    """Name identifying the authenticated Vless user."""
 
 
 class VMessUser(TypedDict):

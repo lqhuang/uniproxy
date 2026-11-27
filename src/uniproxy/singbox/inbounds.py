@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import ClassVar, Literal
+from collections.abc import Mapping, Sequence
+from typing import ClassVar, Literal, TypedDict, override
 from uniproxy.typing import NetworkCIDR, ShadowsocksCipher
 
 from ipaddress import IPv4Address, IPv6Address
@@ -13,20 +13,6 @@ from uniproxy.versions import VersionInfo, version_info
 
 from .base import AbstractSingBox, BaseInbound, BaseRuleSet
 from .http_clients import HttpClientTag, maybe_from_http_client_or_tagstr
-from .shared import (
-    DialFieldsMixin,
-    DomainResolver,
-    Fallback,
-    Hysteria2Obfs,
-    InboundMultiplex,
-    InboundTLS,
-    ListenableMixin,
-    ListenFieldsMixin,
-    Platform,
-    QuicFieldsMixin,
-    UdpNatFieldsMixin,
-    V2RayTransport,
-)
 from .shared.auth import (
     Hysteria2User,
     HysteriaUser,
@@ -38,7 +24,27 @@ from .shared.auth import (
     VlessUser,
     VMessUser,
 )
-from .typing import FallbackAlpn, NatBehavior, Network, TunStack
+from .shared.common import DerpNode, Dialer, DomainResolver, InboundMultiplex, Platform
+from .shared.hysteria import Hysteria2Masquerade, Hysteria2Obfs, Hysteria2Realm
+from .shared.mixin import (
+    DialableMixin,
+    DialFieldsMixin,
+    ListenableMixin,
+    ListenFieldsMixin,
+    QuicFieldsMixin,
+    UdpNatFieldsMixin,
+)
+from .shared.tls import InboundTLS
+from .shared.transport import V2RayTransport
+from .typing import (
+    FallbackAlpn,
+    Hysteria2BbrProfile,
+    NatBehavior,
+    Network,
+    ServerAddress,
+    TcpCongestionControl,
+    TunStack,
+)
 
 __all__ = (
     "AnyTLSInbound",
@@ -52,20 +58,19 @@ __all__ = (
     "NaiveInbound",
     "ProxyUser",
     "RedirectInbound",
+    "ShadowTLSInbound",
     "ShadowsocksInbound",
-    "ShadowtlsInbound",
-    "SnellV5Inbound",
-    "SnellV6Inbound",
+    "SnellInbound",
     "Socks5Inbound",
+    "TProxyInbound",
     "TailcatInbound",
-    "TproxyInbound",
     "TrojanInbound",
     "TuicInbound",
     "TuicUser",
     "TunInbound",
     "User",
+    "VMessInbound",
     "VlessInbound",
-    "VmessInbound",
 )
 
 
@@ -111,6 +116,53 @@ class DirectInbound(ListenFieldsMixin, _DirectMixin, ListenableMixin, BaseInboun
     """
 
 
+@define()
+class MixedInbound(ListenFieldsMixin, BaseInbound):
+    """
+    Combined SOCKS and HTTP proxy listener.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/mixed/
+    """
+
+    type: Literal["mixed"] = "mixed"
+    listen: str | None = None
+    """Listen address."""
+    listen_port: int | None = None
+    """Listen port."""
+    users: Sequence[User] | None = None
+    """SOCKS and HTTP users."""
+    domain_resolver: str | DomainResolver | None = None
+    """DNS server tag or resolver options for resolving domain names."""
+    set_system_proxy: bool | None = None
+    """Set the system proxy at startup and clear it on shutdown."""
+    tls: InboundTLS | None = None
+    """Server-side TLS settings for incoming connections."""
+
+
+@define(slots=False)
+class _Socks5Mixin:
+    users: Sequence[ProxyUser] | None = None
+    """SOCKS users."""
+
+    domain_resolver: str | DomainResolver | None = None
+    """DNS server tag or resolver options for resolving domain names."""
+
+
+@define
+class Socks5Inbound(ListenFieldsMixin, _Socks5Mixin, ListenableMixin, BaseInbound):
+    """
+    SOCKS4, SOCKS4a, and SOCKS5 proxy listener.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/socks/
+    """
+
+    type: Literal["socks"] = "socks"
+
+
 @define(slots=False)
 class _HttpMixin:
     users: Sequence[ProxyUser] | None = None
@@ -146,29 +198,7 @@ class HTTPInbound(
     type: Literal["http"] = "http"
 
 
-@define(slots=False)
-class _Socks5Mixin:
-    users: Sequence[ProxyUser] | None = None
-    """SOCKS users."""
-
-    domain_resolver: str | DomainResolver | None = None
-    """DNS server tag or resolver options for resolving domain names."""
-
-
-@define
-class Socks5Inbound(ListenFieldsMixin, _Socks5Mixin, ListenableMixin, BaseInbound):
-    """
-    SOCKS4, SOCKS4a, and SOCKS5 proxy listener.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/socks/
-    """
-
-    type: Literal["socks"] = "socks"
-
-
-@define(kw_only=True)
+@define()
 class ShadowsocksDestination(AbstractSingBox):
     """
     References:
@@ -176,16 +206,16 @@ class ShadowsocksDestination(AbstractSingBox):
     1. https://sing-box.sagernet.org/configuration/inbound/shadowsocks/#relay-structure
     """
 
-    name: str | None = None
+    name: str
     """Name identifying this relay destination."""
 
-    server: str | None = None
+    server: ServerAddress
     """Address of the server to relay to."""
 
-    server_port: int | None = None
+    server_port: int
     """Port of the server to relay to."""
 
-    password: str | None = None
+    password: str
     """Shadowsocks credential associated with this relay destination."""
 
 
@@ -309,6 +339,48 @@ class ShadowsocksInbound(
 
 
 @define(slots=False)
+class _VMessMixin:
+    users: Sequence[VMessUser]
+    """VMess users."""
+
+    tls: InboundTLS | None = None
+    """Server-side TLS settings for incoming connections."""
+
+    multiplex: InboundMultiplex | None = None
+    """Connection multiplexing settings."""
+
+    transport: V2RayTransport | None = None
+    """V2Ray transport settings."""
+
+
+@define()
+class VMessInbound(ListenFieldsMixin, _VMessMixin, ListenableMixin, BaseInbound):
+    """
+    VMess proxy listener.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/vmess/
+    """
+
+    type: Literal["vmess"] = "vmess"
+
+
+class TrojanFallback(TypedDict):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/trojan/#fallback
+    """
+
+    server: ServerAddress
+    """Address of the fallback server."""
+
+    server_port: int
+    """Port of the fallback server."""
+
+
+@define(slots=False)
 class _TrojanMixin:
     users: Sequence[User]
     """Trojan users."""
@@ -316,7 +388,7 @@ class _TrojanMixin:
     tls: InboundTLS
     """TLS configuration, see [TLS](https://sing-box.sagernet.org/configuration/shared/tls/#inbound)."""
 
-    fallback: Fallback | None = None
+    fallback: TrojanFallback | None = None
     """
     There is no evidence that GFW detects and blocks Trojan servers based on HTTP responses, and opening the standard http/s port on the server is a much bigger signature.
 
@@ -386,7 +458,7 @@ class TrojanInbound(ListenFieldsMixin, _TrojanMixin, ListenableMixin, BaseInboun
 
 
 @define(slots=False)
-class NaiveMixin:
+class _NaiveMixin:
     users: Sequence[ProxyUser]
     """Naive users."""
 
@@ -400,14 +472,12 @@ class NaiveMixin:
     Both if empty.
     """
 
-    quic_congestion_control: (
-        Literal["bbr", "bbr_standard", "bbr2", "bbr2_variant", "cubic", "reno"] | None
-    ) = field(default=None, metadata=version_info(since=(1, 13, 0)))
+    quic_congestion_control: TcpCongestionControl | None = None
     """Congestion control algorithm for QUIC connections."""
 
 
 @define
-class NaiveInbound(ListenFieldsMixin, NaiveMixin, ListenableMixin, BaseInbound):
+class NaiveInbound(ListenFieldsMixin, _NaiveMixin, ListenableMixin, BaseInbound):
     """
     NaiveProxy listener.
 
@@ -439,7 +509,137 @@ class NaiveInbound(ListenFieldsMixin, NaiveMixin, ListenableMixin, BaseInbound):
     """
 
     type: Literal["naive"] = "naive"
-    """Native `type` discriminator (`naive`)."""
+
+
+@define(slots=False)
+class _HysteriaMixin:
+    up: int | str
+    """Upload bandwidth limit with an explicit unit, such as `100 Mbps`."""
+
+    up_mbps: int
+    """Upload bandwidth limit in megabits per second."""
+
+    down: int | str
+    """Download bandwidth limit with an explicit unit, such as `100 Mbps`."""
+
+    down_mbps: int
+    """Download bandwidth limit in megabits per second."""
+
+    tls: InboundTLS
+    """Server-side TLS settings for incoming connections."""
+
+    obfs: str | None = None
+    """Obfuscated password."""
+
+    users: Sequence[HysteriaUser] | None = None
+    """Hysteria users."""
+
+
+@define()
+class HysteriaInbound(
+    ListenFieldsMixin, QuicFieldsMixin, _HysteriaMixin, ListenableMixin, BaseInbound
+):
+    """
+    Hysteria proxy listener.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/hysteria/
+    """
+
+    type: Literal["hysteria"] = "hysteria"
+
+
+@define()
+class ShadowTLSHandshake(DialFieldsMixin, DialableMixin, AbstractSingBox):
+    """ShadowTLS handshake settings."""
+
+
+@define(slots=False)
+class _ShadowTLSMixin:
+    handshake: ShadowTLSHandshake | None = None
+    """
+    Handshake server settings, including how to dial it.
+
+    When `wildcard_sni` is configured to `all`, the server address is optional.
+    """
+
+    version: Literal[1, 2, 3] | None = None
+    """ShadowTLS protocol version."""
+
+    password: str | None = None
+    """ShadowTLS password."""
+
+    users: Sequence[User] | None = None
+    """ShadowTLS users."""
+
+    handshake_for_server_name: Mapping[str, ShadowTLSHandshake] | None = None
+    """
+    Handshake server settings keyed by the TLS server name.
+
+    Only available in the ShadowTLS protocol `2`/`3`.
+    """
+
+    strict_mode: bool | None = None
+    """ShadowTLS strict mode."""
+
+    wildcard_sni: Literal["off", "authed", "all"] | None = None
+    """ShadowTLS wildcard SNI mode."""
+
+
+@define()
+class ShadowTLSInbound(
+    ListenFieldsMixin, _ShadowTLSMixin, ListenableMixin, BaseInbound
+):
+    """
+    ShadowTLS proxy listener.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/shadowtls/
+    """
+
+    type: Literal["shadowtls"] = "shadowtls"
+
+    def __attrs_post_init__(self) -> None:
+        if self.handshake_for_server_name and (self.version != 2 or self.version != 3):
+            from warnings import warn
+
+            warn(
+                "'handshake_for_server_name' is only available in ShadowTLS protocol version 2 or 3"
+            )
+        if self.wildcard_sni is not None and self.version != 3:
+            from warnings import warn
+
+            warn("'wildcard_sni' is only available in ShadowTLS protocol version 3")
+
+
+@define(slots=False)
+class _VlessMixin:
+    users: Sequence[VlessUser]
+    """VLESS users."""
+
+    tls: InboundTLS | None = None
+    """Server-side TLS settings for incoming connections."""
+
+    multiplex: InboundMultiplex | None = None
+    """Connection multiplexing settings."""
+
+    transport: V2RayTransport | None = None
+    """V2Ray transport settings."""
+
+
+@define()
+class VlessInbound(ListenFieldsMixin, _VlessMixin, ListenableMixin, BaseInbound):
+    """
+    VLESS proxy listener.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/vless/
+    """
+
+    type: Literal["vless"] = "vless"
 
 
 @define(slots=False)
@@ -523,6 +723,54 @@ class TuicInbound(
 
 
 @define(slots=False)
+class _Hysteria2Mixin:
+    tls: InboundTLS
+    """Server-side TLS settings for incoming connections."""
+
+    up_mbps: int | None = None
+    """Upload bandwidth limit in megabits per second."""
+
+    down_mbps: int | None = None
+    """Download bandwidth limit in megabits per second."""
+
+    obfs: Hysteria2Obfs | None = None
+    """QUIC traffic obfuscation settings."""
+
+    users: Sequence[Hysteria2User] | None = None
+    """Hysteria2 users."""
+
+    ignore_client_bandwidth: bool | None = None
+    """Choose congestion control without using the bandwidth advertised by the client."""
+
+    masquerade: str | Hysteria2Masquerade | None = None
+    """HTTP/3 response behavior for unauthenticated requests."""
+
+    bbr_profile: Hysteria2BbrProfile | None = None
+    """BBR congestion control algorithm profile, one of `conservative` `standard` `aggressive`."""
+
+    brutal_debug: bool | None = None
+    """Enable debug information logging for Hysteria Brutal CC."""
+
+    realm: Hysteria2Realm | None = None
+    """Register this inbound to a Hysteria Realm rendezvous service to enable NAT traversal."""
+
+
+@define()
+class Hysteria2Inbound(
+    ListenFieldsMixin, QuicFieldsMixin, _Hysteria2Mixin, ListenableMixin, BaseInbound
+):
+    """
+    Hysteria2 proxy listener.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/hysteria2/
+    """
+
+    type: Literal["hysteria2"] = "hysteria2"
+
+
+@define(slots=False)
 class _AnyTLSMixin:
     users: Sequence[User]
     """AnyTLS users."""
@@ -583,6 +831,63 @@ class AnyTLSInbound(ListenFieldsMixin, _AnyTLSMixin, ListenableMixin, BaseInboun
     """
 
     type: Literal["anytls"] = "anytls"
+
+
+@define(slots=False)
+class _SnellMixin:
+    """
+    Snell version 5 proxy listener.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/snell/#structure
+    """
+
+    version: Literal[5, 6]
+    """Snell protocol version, one of `5`, `6`.
+
+    - Version `5` supports HTTP obfuscation (`obfs_mode`);
+    - Version `6` replaces it with traffic shaping (`mode`) and requires a psk of 12 to 255 bytes.
+    """
+
+    psk: str
+    """The pre-shared key."""
+
+    users: list[SnellUser] | None = None
+    """Snell users."""
+
+    obfs_mode: Literal["none", "http"] | None = None
+    """
+    Version `5` only
+
+    HTTP obfuscation mode, one of `none`, `http`.
+    """
+
+    mode: Literal["default", "unshaped", "unsafe-raw"] | None = None
+    """
+    Version `6` only.
+
+    Traffic shaping mode, one of `default`, `unshaped`, `unsafe-raw`.
+    """
+
+
+@define()
+class SnellInbound(ListenFieldsMixin, _SnellMixin, ListenableMixin, BaseInbound):
+    """
+    Snell
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/snell/
+    """
+
+    type: Literal["snell"] = "snell"
+
+    def __attrs_post_init__(self) -> None:
+        if self.version == 5 and self.mode is not None:
+            raise ValueError("Version 5 does not support `mode`")
+        if self.version == 6 and self.obfs_mode is not None:
+            raise ValueError("Version 6 does not support `obfs_mode`")
 
 
 @define(slots=False)
@@ -839,7 +1144,7 @@ class _TunMixin:
     """Platform-specific settings, provided by client applications."""
 
 
-@define(kw_only=True)
+@define()
 class TunInbound(UdpNatFieldsMixin, _TunMixin, BaseInbound):
     """
     TUN inbound for routing traffic from a virtual network interface.
@@ -960,7 +1265,47 @@ class TunInbound(UdpNatFieldsMixin, _TunMixin, BaseInbound):
             )
 
 
-@define(kw_only=True)
+@define()
+class RedirectInbound(ListenFieldsMixin, ListenableMixin, BaseInbound):
+    """
+    Transparent proxy listener for redirected connections.
+
+    Only supported on Linux and macOS.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/redirect/
+    """
+
+    # TODO: Implement platform-specific checks for Linux and macOS support.
+
+    type: Literal["redirect"] = "redirect"
+
+
+@define(slots=False)
+class _TProxyMixin:
+    network: Literal["tcp", "udp"] | None = None
+    """Listen network, one of `tcp`, `udp`."""
+
+
+@define()
+class TProxyInbound(
+    UdpNatFieldsMixin, _TProxyMixin, ListenFieldsMixin, ListenableMixin, BaseInbound
+):
+    """
+    TProxy.
+
+    Only supported on Linux.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/inbound/tproxy/
+    """
+
+    type: Literal["tproxy"] = "tproxy"
+
+
+@define()
 class CloudflaredInbound(BaseInbound):
     """
     Inbound that accepts traffic through a Cloudflare Tunnel.
@@ -970,285 +1315,90 @@ class CloudflaredInbound(BaseInbound):
     1. https://sing-box.sagernet.org/configuration/inbound/cloudflared/
     """
 
-    token: str | None = None
+    token: str
     """
-    Base64-encoded tunnel token from the Cloudflare Zero Trust dashboard (`Networks → Tunnels →
-    Install connector`).
+    Base64-encoded tunnel token from the Cloudflare Zero Trust dashboard (`Networks -> Tunnels -> Install connector`).
     """
+
     ha_connections: int | None = None
     """Number of high-availability connections to the Cloudflare edge."""
-    protocol: Literal["auto", "quic", "http2", "h2mux"] | None = None
-    """Transport protocol for edge connections."""
+
+    protocol: Literal["quic", "http2"] | None = None
+    """
+    Transport protocol for edge connections.
+
+    One of `quic`, `http2`.
+    """
+
     post_quantum: bool | None = None
     """Enable post-quantum key exchange on the control connection."""
+
     edge_ip_version: Literal[0, 4, 6] | None = None
-    """IP version used when connecting to the Cloudflare edge."""
+    """
+    IP version used when connecting to the Cloudflare edge.
+
+    One of `0` (automatic), `4` (IPv4), `6` (IPv6).
+    """
+
     datagram_version: Literal["v2", "v3"] | None = None
-    """Datagram protocol version used for UDP proxying over QUIC."""
+    """
+    Datagram protocol version used for UDP proxying over QUIC.
+
+    One of `v2`, `v3`. Only meaningful when `protocol` is `quic`.
+    """
+
     grace_period: str | None = None
     """Graceful shutdown window for in-flight edge connections."""
+
     region: str | None = None
     """Cloudflare edge region selector."""
-    control_dialer: DialFieldsMixin | None = None
-    """Dial settings for connections to the Cloudflare control plane."""
-    tunnel_dialer: DialFieldsMixin | None = None
-    """Dial settings for connections to the Cloudflare edge data plane."""
+
+    control_dialer: Dialer | None = None
+    """Dial settings used when the tunnel client dials the Cloudflare control plane."""
+
+    tunnel_dialer: Dialer | None = None
+    """Dial settings used when the tunnel client dials the Cloudflare edge data plane."""
 
     type: Literal["cloudflared"] = "cloudflared"
 
+    def __attrs_post_init__(self) -> None:
+        if self.datagram_version is None and self.protocol != "quic":
+            from warnings import warn
 
-@define(kw_only=True)
-class HysteriaInbound(ListenFieldsMixin, BaseInbound):
-    """
-    Hysteria proxy listener.
+            warn(
+                "You're setting 'datagram_version' without using 'quic' protocol. Option 'datagram_version' is only meaningful when 'protocol' is 'quic'.",
+                UserWarning,
+            )
 
-    References:
 
-    1. https://sing-box.sagernet.org/configuration/inbound/hysteria/
-    """
+@define()
+class _TailcatMixin:
+    private_key: str
+    """Private key."""
 
-    type: Literal["hysteria"] = "hysteria"
-    """Native `type` discriminator (`hysteria`)."""
-    recv_window_conn: int | None = field(
-        default=None, metadata=version_info(deprecated=(1, 14, 0))
+    pre_shared_key: str | None = None
+    """Pre-shared key."""
+
+    users: Sequence[TailcatUser] | None = None
+    """Tailcat users."""
+
+    derp_map_url: str | None = None
+    """URL of the [DERP map](https://pkg.go.dev/tailscale.com/tailcfg#DERPMap)."""
+
+    derp_region: int | None = None
+    """DERP region ID in the DERP map."""
+
+    derp_servers: Sequence[Literal["__HOST__"] | DerpNode] | None = None
+    """Custom DERP servers in [DERPNode](https://pkg.go.dev/tailscale.com/tailcfg#DERPNode) format, with snake_case field names."""
+
+    http_client: HttpClientTag | None = field(
+        default=None, converter=maybe_from_http_client_or_tagstr
     )
-    """Deprecated receive window; use `stream_receive_window` instead."""
-    recv_window_client: int | None = field(
-        default=None, metadata=version_info(deprecated=(1, 14, 0))
-    )
-    """Deprecated receive window; use `connection_receive_window` instead."""
-    max_conn_client: int | None = field(
-        default=None, metadata=version_info(deprecated=(1, 14, 0))
-    )
-    """Deprecated stream limit; use `max_concurrent_streams` instead."""
-    disable_mtu_discovery: bool | None = field(
-        default=None, metadata=version_info(deprecated=(1, 14, 0))
-    )
-    """Deprecated MTU discovery switch; use `disable_path_mtu_discovery` instead."""
-    listen: str | None = None
-    """Listen address."""
-    listen_port: int | None = None
-    """Listen port."""
-    up: int | str | None = None
-    """Upload bandwidth limit with an explicit unit, such as `100 Mbps`."""
-    up_mbps: int | None = None
-    """Upload bandwidth limit in megabits per second."""
-    down: int | str | None = None
-    """Download bandwidth limit with an explicit unit, such as `100 Mbps`."""
-    down_mbps: int | None = None
-    """Download bandwidth limit in megabits per second."""
-    obfs: str | None = None
-    """Obfuscated password."""
-    users: Sequence[HysteriaUser] | None = None
-    """Hysteria users."""
-    tls: InboundTLS | None = None
-    """Server-side TLS settings for incoming connections."""
-    idle_timeout: str | None = None
-    """Idle connection timeout, in golang's Duration format."""
-    keep_alive_period: str | None = None
-    """Keep alive period, in golang's Duration format."""
-    stream_receive_window: int | str | None = None
-    """Stream-level flow-control receive window size."""
-    connection_receive_window: int | str | None = None
-    """Connection-level flow-control receive window size."""
-    max_concurrent_streams: int | None = None
-    """Maximum concurrent streams per connection."""
-    initial_packet_size: int | None = None
-    """Initial QUIC packet size."""
-    disable_path_mtu_discovery: bool | None = None
-    """Disable QUIC path MTU discovery."""
+    """HTTP client used to fetch the DERP map."""
 
 
-@define(kw_only=True)
-class Hysteria2Inbound(ListenFieldsMixin, BaseInbound):
-    """
-    Hysteria2 proxy listener.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/hysteria2/
-    """
-
-    type: Literal["hysteria2"] = "hysteria2"
-    """Native `type` discriminator (`hysteria2`)."""
-    listen: str | None = None
-    """Listen address."""
-    listen_port: int | None = None
-    """Listen port."""
-    up_mbps: int | None = None
-    """Upload bandwidth limit in megabits per second."""
-    down_mbps: int | None = None
-    """Download bandwidth limit in megabits per second."""
-    obfs: Hysteria2Obfs | None = None
-    """QUIC traffic obfuscation settings."""
-    users: list[Hysteria2User] | None = None
-    """Hysteria2 users."""
-    ignore_client_bandwidth: bool | None = None
-    """Choose congestion control without using the bandwidth advertised by the client."""
-    tls: InboundTLS | None = None
-    """Server-side TLS settings for incoming connections."""
-    idle_timeout: str | None = None
-    """Idle connection timeout, in golang's Duration format."""
-    keep_alive_period: str | None = None
-    """Keep alive period, in golang's Duration format."""
-    stream_receive_window: int | str | None = None
-    """Stream-level flow-control receive window size."""
-    connection_receive_window: int | str | None = None
-    """Connection-level flow-control receive window size."""
-    max_concurrent_streams: int | None = None
-    """Maximum concurrent streams per connection."""
-    initial_packet_size: int | None = None
-    """Initial QUIC packet size."""
-    disable_path_mtu_discovery: bool | None = None
-    """Disable QUIC path MTU discovery."""
-    masquerade: (
-        str
-        | options.Hysteria2InboundMasqueradeFile
-        | options.Hysteria2InboundMasqueradeProxy
-        | options.Hysteria2InboundMasqueradeString
-        | None
-    ) = None
-    """HTTP/3 response behavior for unauthenticated requests."""
-    bbr_profile: Literal["standard", "conservative", "aggressive"] | None = None
-    """BBR congestion control algorithm profile, one of `conservative` `standard` `aggressive`."""
-    brutal_debug: bool | None = None
-    """Enable debug information logging for Hysteria Brutal CC."""
-    realm: Hysteria2InboundRealm | None = None
-    """Register this inbound to a Hysteria Realm rendezvous service to enable NAT traversal."""
-
-
-@define(kw_only=True)
-class MixedInbound(ListenFieldsMixin, BaseInbound):
-    """
-    Combined SOCKS and HTTP proxy listener.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/mixed/
-    """
-
-    type: Literal["mixed"] = "mixed"
-    """Native `type` discriminator (`mixed`)."""
-    listen: str | None = None
-    """Listen address."""
-    listen_port: int | None = None
-    """Listen port."""
-    users: Sequence[User] | None = None
-    """SOCKS and HTTP users."""
-    domain_resolver: str | DomainResolver | None = None
-    """DNS server tag or resolver options for resolving domain names."""
-    set_system_proxy: bool | None = None
-    """Set the system proxy at startup and clear it on shutdown."""
-    tls: InboundTLS | None = None
-    """Server-side TLS settings for incoming connections."""
-
-
-@define(kw_only=True)
-class RedirectInbound(ListenFieldsMixin, BaseInbound):
-    """
-    Transparent proxy listener for redirected connections.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/redirect/
-    """
-
-    type: Literal["redirect"] = "redirect"
-    """Native `type` discriminator (`redirect`)."""
-    listen: str | None = None
-    """Listen address."""
-    listen_port: int | None = None
-    """Listen port."""
-
-
-@define(kw_only=True)
-class ShadowtlsInbound(ListenFieldsMixin, BaseInbound):
-    """
-    ShadowTLS proxy listener.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/shadowtls/
-    """
-
-    type: Literal["shadowtls"] = "shadowtls"
-    """Native `type` discriminator (`shadowtls`)."""
-    listen: str | None = None
-    """Listen address."""
-    listen_port: int | None = None
-    """Listen port."""
-    version: Literal[1, 2, 3] | None = None
-    """ShadowTLS protocol version."""
-    password: str | None = None
-    """ShadowTLS password."""
-    users: Sequence[ShadowTLSUser] | None = None
-    """ShadowTLS users."""
-    handshake: ShadowTLSHandshakeOptions | None = None
-    """Handshake server settings, including how to dial it."""
-    handshake_for_server_name: dict[str, options.ShadowTLSHandshakeOptions] | None = (
-        None
-    )
-    """Handshake server settings keyed by the TLS server name."""
-    strict_mode: bool | None = None
-    """ShadowTLS strict mode."""
-    wildcard_sni: Literal["", "off", "authed", "all"] | None = None
-    """ShadowTLS wildcard SNI mode."""
-
-
-@define(kw_only=True)
-class SnellV5Inbound(ListenFieldsMixin, BaseInbound):
-    """
-    Snell version 5 proxy listener.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/snell/#structure
-    """
-
-    type: Literal["snell"] = "snell"
-    """Native `type` discriminator (`snell`)."""
-    version: Literal[5] = 5
-    """Snell protocol version (`5`)."""
-    listen: str | None = None
-    """Listen address."""
-    listen_port: int | None = None
-    """Listen port."""
-    psk: str | None = None
-    """The pre-shared key."""
-    users: Sequence[SnellUser] | None = None
-    """Snell users."""
-    obfs_mode: Literal["none", "http", "tls"] | None = None
-    """HTTP obfuscation mode, one of `none` `http`."""
-
-
-@define(kw_only=True)
-class SnellV6Inbound(ListenFieldsMixin, BaseInbound):
-    """
-    Snell version 6 proxy listener.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/snell/#version-6-structure
-    """
-
-    type: Literal["snell"] = "snell"
-    """Native `type` discriminator (`snell`)."""
-    version: Literal[6] = 6
-    """Snell protocol version (`6`)."""
-    listen: str | None = None
-    """Listen address."""
-    listen_port: int | None = None
-    """Listen port."""
-    psk: str | None = None
-    """The pre-shared key."""
-    users: list[options.SnellUser] | None = None
-    """Snell users."""
-    mode: Literal["default", "unshaped", "unsafe-raw"] | None = None
-    """Traffic shaping mode, one of `default` `unshaped` `unsafe-raw`."""
-
-
-@define(kw_only=True)
-class TailcatInbound(DialFieldsMixin, BaseInbound):
+@define()
+class TailcatInbound(DialFieldsMixin, _TailcatMixin, BaseInbound):
     """
     Tailcat proxy listener.
 
@@ -1258,103 +1408,14 @@ class TailcatInbound(DialFieldsMixin, BaseInbound):
     """
 
     __version_info__: ClassVar[VersionInfo] = {"since": (1, 15, 0)}
-    """Library metadata for sing-box version compatibility; not a configuration key."""
+
     type: Literal["tailcat"] = "tailcat"
-    """Native `type` discriminator (`tailcat`)."""
-    private_key: str | None = None
-    """Private key."""
-    pre_shared_key: str | None = None
-    """Pre-shared key."""
-    users: Sequence[TailcatUser] | None = None
-    """Tailcat users."""
-    derp_map_url: str | None = None
-    """URL of the [DERP map](https://pkg.go.dev/tailscale.com/tailcfg#DERPMap)."""
-    derp_region: int | None = None
-    """DERP region ID in the DERP map."""
-    derp_servers: list[str | options.TailcatInboundDerpServersItemOptions] | None = None
-    """Custom DERP servers in [DERPNode](https://pkg.go.dev/tailscale.com/tailcfg#DERPNode) format, with snake_case field names."""
-    http_client: HttpClientTag | None = field(
-        default=None, converter=maybe_from_http_client_or_tagstr
-    )
-    """HTTP client used to fetch the DERP map."""
 
-
-@define(kw_only=True)
-class TproxyInbound(ListenFieldsMixin, BaseInbound):
-    """
-    Transparent proxy listener for Linux TProxy.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/tproxy/
-    """
-
-    type: Literal["tproxy"] = "tproxy"
-    """Native `type` discriminator (`tproxy`)."""
-    listen: str | None = None
-    """Listen address."""
-    listen_port: int | None = None
-    """Listen port."""
-    network: Literal["tcp", "udp"] | list[Literal["tcp", "udp"]] | None = None
-    """Listen network, one of `tcp` `udp`."""
-    udp_mapping: NatBehavior | None = None
-    """UDP NAT mapping behavior."""
-    udp_filtering: NatBehavior | None = None
-    """UDP NAT filtering behavior."""
-    udp_nat_max: int | None = None
-    """Maximum number of UDP NAT sessions."""
-
-
-@define(kw_only=True)
-class VlessInbound(ListenFieldsMixin, BaseInbound):
-    """
-    VLESS proxy listener.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/vless/
-    """
-
-    type: Literal["vless"] = "vless"
-    """Native `type` discriminator (`vless`)."""
-    listen: str | None = None
-    """Listen address."""
-    listen_port: int | None = None
-    """Listen port."""
-    users: Sequence[VlessUser] | None = None
-    """VLESS users."""
-    tls: InboundTLS | None = None
-    """Server-side TLS settings for incoming connections."""
-    multiplex: InboundMultiplex | None = None
-    """Connection multiplexing settings."""
-    transport: V2RayTransport | None = None
-    """V2Ray transport settings."""
-
-
-@define(kw_only=True)
-class VmessInbound(ListenFieldsMixin, BaseInbound):
-    """
-    VMess proxy listener.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/vmess/
-    """
-
-    type: Literal["vmess"] = "vmess"
-    """Native `type` discriminator (`vmess`)."""
-    listen: str | None = None
-    """Listen address."""
-    listen_port: int | None = None
-    """Listen port."""
-    users: Sequence[VMessUser] | None = None
-    """VMess users."""
-    tls: InboundTLS | None = None
-    """Server-side TLS settings for incoming connections."""
-    multiplex: InboundMultiplex | None = None
-    """Connection multiplexing settings."""
-    transport: V2RayTransport | None = None
-    """V2Ray transport settings."""
+    @override
+    def __attrs_post_init__(self) -> None:
+        super().__attrs_post_init__()
+        if self.derp_region and self.derp_servers:
+            raise ValueError("'derp_region' and 'derp_servers' are mutually exclusive.")
 
 
 type Inbound = (
@@ -1363,13 +1424,12 @@ type Inbound = (
     | Hysteria2Inbound
     | MixedInbound
     | RedirectInbound
-    | ShadowtlsInbound
-    | SnellV5Inbound
-    | SnellV6Inbound
+    | ShadowTLSInbound
+    | SnellInbound
     | TailcatInbound
-    | TproxyInbound
+    | TProxyInbound
     | VlessInbound
-    | VmessInbound
+    | VMessInbound
     | DirectInbound
     | HTTPInbound
     | Socks5Inbound

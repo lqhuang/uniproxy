@@ -11,6 +11,7 @@ from uniproxy.utils import to_tag
 from uniproxy.versions import VersionInfo
 
 from ..base import AbstractSingBox, BaseDnsServer
+from .mixin import DialFieldsMixin
 
 if TYPE_CHECKING:
     from ..dns import DnsStrategy
@@ -344,41 +345,40 @@ class UnshareNetworkNamespace(_BaseNetworkNamespace):
 type NetworkNamespace = DefaultNetworkNamespace | UnshareNetworkNamespace
 
 
-@define(slots=False)
-class _BaseHysteria2Obfs(AbstractSingBox):
+@define()
+class DerpNode(AbstractSingBox):
     """
     References:
 
-    1. https://sing-box.sagernet.org/configuration/outbound/hysteria2/#obfstype
+    1. https://sing-box.sagernet.org/configuration/inbound/tailcat/#derp_servers
+    2. https://pkg.go.dev/tailscale.com/tailcfg#DERPNode
     """
 
-    password: str
-    """QUIC traffic obfuscator password."""
+    name: str
+    """Name is a unique node name (across all regions)."""
+
+    host_name: str
+    """Host name of the remote DERP server."""
+
+    cert_name: str | None = None
+    """TLS certificate name to verify for the DERP server."""
+
+    ipv4: str | None = None
+    """IPv4 address of the DERP server."""
+
+    ipv6: str | None = None
+    """IPv6 address of the DERP server."""
+
+    derp_port: int | None = None
+    """TCP port of the DERP service."""
+
+    stun_port: int | None = None
+    """UDP port of the STUN service."""
+
+    stun_only: bool | None = None
+    """Marks a node as only a STUN server and not a DERP server."""
 
 
-class Hysteria2SalamanderObfs(_BaseHysteria2Obfs):
-    """
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/outbound/hysteria2/#obfstype
-    """
-
-    type: Literal["salamander"] = "salamander"
-
-
-class Hysteria2GeckoObfs(_BaseHysteria2Obfs):
-    """
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/outbound/hysteria2/#obfstype
-    """
-
-    min_packet_size: int | None = None
-    """Minimum on-wire packet size in bytes. Gecko only."""
-    max_packet_size: int | None = None
-    """Maximum on-wire packet size in bytes. Gecko only."""
-
-    type: Literal["gecko"] = "gecko"
-
-
-type Hysteria2Obfs = Hysteria2SalamanderObfs | Hysteria2GeckoObfs
+@define()
+class Dialer(DialFieldsMixin, AbstractSingBox):
+    pass
