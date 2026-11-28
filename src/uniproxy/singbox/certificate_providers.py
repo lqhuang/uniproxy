@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from attrs import define, field
 
-from uniproxy.versions import version_info
-
-from . import options
 from .base import BaseCertificateProvider
-from .http_clients import HttpClient
-from .shared import DNS01Challenge, ExternalAccount
+from .http_clients import maybe_from_http_client_or_tagstr
+
+if TYPE_CHECKING:
+    from .http_clients import HttpClientTag
+    from .shared.tls import DNS01Challenge, ExternalAccount
 
 
 @define()
@@ -82,9 +82,7 @@ class AcmeCertificateProvider(BaseCertificateProvider):
     When `provider` is zerossl, at least one of `external_account`, `email`, or `account_key` is required.
     """
 
-    account_key: str | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    account_key: str | None = None
     """PEM-encoded private key of an existing ACME account."""
 
     disable_http_challenge: bool | None = None
@@ -105,24 +103,21 @@ class AcmeCertificateProvider(BaseCertificateProvider):
     dns01_challenge: DNS01Challenge | None = None
     """DNS-01 challenge configuration."""
 
-    key_type: Literal["ed25519", "p256", "p384", "rsa2048", "rsa4096"] | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    key_type: Literal["ed25519", "p256", "p384", "rsa2048", "rsa4096"] | None = None
     """Private key type generated for new certificates."""
 
-    profile: str | None = field(default=None, metadata=version_info(since=(1, 14, 0)))
+    profile: str | None = None
     """ACME certificate issuance profile."""
 
-    http_client: HttpClient | str | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
+    http_client: HttpClientTag | None = field(
+        default=None, converter=maybe_from_http_client_or_tagstr
     )
     """HTTP client used for ACME provider requests."""
 
     type: Literal["acme"] = "acme"
-    """Selects `acme` for the `type` field."""
 
 
-@define(kw_only=True)
+@define()
 class CloudflareOriginCaCertificateProvider(BaseCertificateProvider):
     """
     References:
@@ -131,7 +126,6 @@ class CloudflareOriginCaCertificateProvider(BaseCertificateProvider):
     """
 
     type: Literal["cloudflare-origin-ca"] = "cloudflare-origin-ca"
-    """Selects `cloudflare-origin-ca` for the `type` field."""
 
     domain: str | list[str] | None = None
     """List of domain names or wildcard domain names to include in the certificate."""
@@ -151,11 +145,13 @@ class CloudflareOriginCaCertificateProvider(BaseCertificateProvider):
     requested_validity: Literal[0, 7, 30, 90, 365, 730, 1095, 5475] | None = None
     """The requested certificate validity in days."""
 
-    http_client: str | options.HTTPClientReferenceOptions | None = None
+    http_client: HttpClientTag | None = field(
+        default=None, converter=maybe_from_http_client_or_tagstr
+    )
     """HTTP Client for all provider HTTP requests."""
 
 
-@define(kw_only=True)
+@define()
 class TailscaleCertificateProvider(BaseCertificateProvider):
     """
     References:
@@ -163,13 +159,12 @@ class TailscaleCertificateProvider(BaseCertificateProvider):
     1. https://sing-box.sagernet.org/configuration/shared/certificate-provider/tailscale/
     """
 
-    type: Literal["tailscale"] = "tailscale"
-    """Selects `tailscale` for the `type` field."""
-
     endpoint: str | None = None
     """
     The tag of the [Tailscale endpoint](https://sing-box.sagernet.org/configuration/endpoint/tailscale/) to reuse.
     """
+
+    type: Literal["tailscale"] = "tailscale"
 
 
 type CertificateProvider = (

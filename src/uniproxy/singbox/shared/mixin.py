@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 from ipaddress import IPv4Address, IPv6Address
 
 from attrs import define, field
 
 from uniproxy.utils import maybe_to_tag
-from uniproxy.versions import version_info
 
 from ..base import BaseDnsServer, BaseInbound, BaseOutbound
 from ..typing import NatBehavior
@@ -61,7 +60,7 @@ class Http2FieldsMixin:
 
 @define(slots=False)
 class QuicFieldsMixin(Http2FieldsMixin):
-    """QUIC (HTTP/3) fields on the HTTP inbound and outbound (not HTTP clients)."""
+    """QUIC fields shared by HTTP inbounds, outbounds and MASQUE endpoints."""
 
     initial_packet_size: int | None = None
     """Initial QUIC packet size."""
@@ -72,27 +71,17 @@ class QuicFieldsMixin(Http2FieldsMixin):
 
 @define(slots=False)
 class ListenFieldsMixin:
-    bind_interface: str | None = field(
-        default=None, metadata=version_info(since=(1, 12, 0))
-    )
+    bind_interface: str | None = None
     """The network interface to bind to."""
-    routing_mark: str | int | None = field(
-        default=None, metadata=version_info(since=(1, 12, 0))
-    )
+    routing_mark: str | int | None = None
     """Linux routing mark to apply to packets."""
-    reuse_addr: bool | None = field(
-        default=None, metadata=version_info(since=(1, 12, 0))
-    )
+    reuse_addr: bool | None = None
     """Reuse listener address."""
-    netns: str | None = field(default=None, metadata=version_info(since=(1, 12, 0)))
+    netns: str | None = None
     """Linux network namespace to use for the socket."""
-    disable_tcp_keep_alive: bool | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+    disable_tcp_keep_alive: bool | None = None
     """Disable TCP keep alive."""
-    tcp_keep_alive: str | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+    tcp_keep_alive: str | None = None
     """Idle time before the first TCP keepalive probe."""
     tcp_keep_alive_interval: str | None = None
     """TCP keep alive interval."""
@@ -105,7 +94,7 @@ class ListenFieldsMixin:
     udp_fragment: bool | None = None
     """Enable UDP fragmentation."""
 
-    udp_timeout: str | None = None
+    udp_timeout: str | int | None = None
     """
     UDP NAT expiration time in seconds.
 
@@ -174,14 +163,11 @@ class DialFieldsMixin:
       "fallback_delay": "300ms"
     }
     ```
-    -bind_interface
-    -bind_address
-    -routing_mark
-    -reuse_addr
-    -tcp_fast_open
-    -tcp_multi_path
-    -udp_fragment
-    -connect_timeout"""
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/shared/dial/
+    """
 
     detour: BaseOutbound | str | None = field(default=None, converter=maybe_to_tag)
     """The tag of the upstream outbound."""
@@ -195,42 +181,37 @@ class DialFieldsMixin:
     inet6_bind_address: str | IPv6Address | None = None
     """The IPv6 address to bind to."""
 
-    bind_address_no_port: bool | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+    bind_address_no_port: bool | None = None
     """Defer allocating an ephemeral source port until the connection is made."""
-    netns: str | None = field(default=None, metadata=version_info(since=(1, 12, 0)))
+
+    netns: str | None = None
     """Linux network namespace to use for the socket."""
+
     protect_path: str | None = None
     """Unix socket path used to protect sockets from being routed back through a VPN."""
-    disable_tcp_keep_alive: bool | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+
+    disable_tcp_keep_alive: bool | None = None
     """Disable TCP keep alive."""
-    tcp_keep_alive: str | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+
+    tcp_keep_alive: str | None = None
     """Idle time before the first TCP keepalive probe."""
-    tcp_keep_alive_interval: str | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+
+    tcp_keep_alive_interval: str | None = None
     """TCP keep alive interval."""
-    network_strategy: Literal["default", "hybrid", "fallback"] | None = field(
-        default=None, metadata=version_info(since=(1, 11, 0))
-    )
+
+    network_strategy: Literal["default", "hybrid", "fallback"] | None = None
     """Strategy for selecting the network interface for connections."""
-    network_type: str | Sequence[str] | None = field(
-        default=None, metadata=version_info(since=(1, 11, 0))
-    )
+
+    network_type: str | Sequence[str] | None = None
     """
     Network types to use when using `default` or `hybrid` network strategy or preferred network types to use when using `fallback` network strategy.
     """
-    fallback_network_type: str | Sequence[str] | None = field(
-        default=None, metadata=version_info(since=(1, 11, 0))
-    )
+
+    fallback_network_type: str | Sequence[str] | None = None
     """
     Fallback network types when preferred networks are unavailable or timeout when using `fallback` network strategy.
     """
+
     routing_mark: str | int | None = None
     """
     > [!NOTE]
@@ -260,12 +241,14 @@ class DialFieldsMixin:
     Valid time units are "ns", "us" (or "µs"), "ms", "s", "m", "h".
     """
 
-    domain_strategy: (
-        Literal["prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"] | None
-    ) = field(
-        default=None, metadata=version_info(deprecated=(1, 12, 0), removed=(1, 14, 0))
-    )
-    """Available values: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only`."""
+    # domain_strategy: (
+    #     Literal["prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"] | None
+    # ) = None
+    # """
+    # Available values: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only`.
+
+    # Removed in version 1.14.0.
+    # """
 
     domain_resolver: DomainResolver | DomainResolverMap | BaseDnsServer | str | None = (
         field(
@@ -273,7 +256,6 @@ class DialFieldsMixin:
             converter=lambda value: (
                 value.to_tag if isinstance(value, BaseDnsServer) else value
             ),
-            metadata=version_info(since=(1, 12, 0)),
         )
     )
     """
@@ -289,9 +271,7 @@ class DialFieldsMixin:
     | others             | Domain in server address
     """
 
-    fallback_delay: str | None = field(
-        default=None, metadata=version_info(since=(1, 11, 0))
-    )
+    fallback_delay: str | None = None
     """
     The length of time to wait before spawning a RFC 6555 Fast Fallback connection.
     That is, is the amount of time to wait for connection to succeed before assuming
@@ -307,18 +287,11 @@ class DialFieldsMixin:
 
 
 @define(slots=False)
-class UdpNatFieldsMixin:
+class UdpNatBehaviorMixin:
     """
     References:
 
     1. https://sing-box.sagernet.org/configuration/shared/udp-nat/
-    """
-
-    udp_timeout: str | None = None
-    """
-    UDP NAT expiration time.
-
-    `5m` will be used by default.
     """
 
     udp_mapping: NatBehavior | None = None
@@ -345,3 +318,14 @@ class UdpNatFieldsMixin:
     value from `4096` to `16384` is selected based on total memory; `16384` is
     used if total memory cannot be detected.
     """
+
+
+@define(slots=False)
+class _UdpDurationMixin:
+    udp_timeout: str | None = None
+    """UDP NAT expiration as a duration, e.g. `30s`. Defaults to `5m`."""
+
+
+@define(slots=False)
+class UdpNatFieldsMixin(UdpNatBehaviorMixin, _UdpDurationMixin):
+    """UDP NAT fields for transports that require a duration string."""
