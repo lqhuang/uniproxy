@@ -20,8 +20,6 @@ class AbstractSingBox(ABC):
     __uniproxy_impl__: ClassVar[str] = "sing-box"
     """Library marker identifying the sing-box implementation; not a configuration key."""
 
-    __version_info__: ClassVar[VersionInfo] = {}
-
 
 @define(slots=False)
 class BaseOutbound(BaseTaggable, AbstractSingBox):
@@ -69,18 +67,16 @@ class BaseDnsServer(BaseTaggable, AbstractSingBox):
 
 @define(slots=False)
 class BaseDnsAction(AbstractSingBox):
-    __version_info__: ClassVar[VersionInfo] = {"since": (1, 11, 0)}
+    pass
 
 
 @define(slots=False)
 class BaseRouteAction(AbstractSingBox):
-    __version_info__: ClassVar[VersionInfo] = {"since": (1, 11, 0)}
+    pass
 
 
 @define(slots=False)
 class BaseRuleSet(BaseTaggable, AbstractSingBox):
-    __version_info__: ClassVar[VersionInfo] = {"since": (1, 8, 0)}
-
     tag: str
     """Rule-set tag used to reference this rule set."""
 
@@ -92,8 +88,6 @@ class BaseRuleSet(BaseTaggable, AbstractSingBox):
 
 @define(slots=False)
 class BaseService(BaseTaggable, AbstractSingBox):
-    __version_info__: ClassVar[VersionInfo] = {"since": (1, 12, 0)}
-
     tag: str
     """Service tag used to reference this service."""
 
@@ -105,8 +99,6 @@ class BaseService(BaseTaggable, AbstractSingBox):
 
 @define(slots=False)
 class BaseCertificateProvider(BaseTaggable, AbstractSingBox):
-    __version_info__: ClassVar[VersionInfo] = {"since": (1, 14, 0)}
-
     tag: str
     """Certificate provider tag used to reference this provider."""
 

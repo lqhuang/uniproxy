@@ -17,6 +17,11 @@ if TYPE_CHECKING:
     from ..dns import DnsStrategy
 
 
+@define()
+class Dialer(DialFieldsMixin, AbstractSingBox):
+    pass
+
+
 @define(kw_only=True)
 class TcpBrutal(AbstractSingBox):
     """
@@ -343,42 +348,3 @@ class UnshareNetworkNamespace(_BaseNetworkNamespace):
 
 
 type NetworkNamespace = DefaultNetworkNamespace | UnshareNetworkNamespace
-
-
-@define()
-class DerpNode(AbstractSingBox):
-    """
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/inbound/tailcat/#derp_servers
-    2. https://pkg.go.dev/tailscale.com/tailcfg#DERPNode
-    """
-
-    name: str
-    """Name is a unique node name (across all regions)."""
-
-    host_name: str
-    """Host name of the remote DERP server."""
-
-    cert_name: str | None = None
-    """TLS certificate name to verify for the DERP server."""
-
-    ipv4: str | None = None
-    """IPv4 address of the DERP server."""
-
-    ipv6: str | None = None
-    """IPv6 address of the DERP server."""
-
-    derp_port: int | None = None
-    """TCP port of the DERP service."""
-
-    stun_port: int | None = None
-    """UDP port of the STUN service."""
-
-    stun_only: bool | None = None
-    """Marks a node as only a STUN server and not a DERP server."""
-
-
-@define()
-class Dialer(DialFieldsMixin, AbstractSingBox):
-    pass

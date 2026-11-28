@@ -4,8 +4,6 @@ from collections.abc import Sequence
 
 from attrs import define, field
 
-from uniproxy.versions import version_info
-
 from .base import AbstractSingBox
 from .certificate import Certificate
 from .certificate_providers import CertificateProvider
@@ -19,6 +17,59 @@ from .route import Route
 from .services import Service
 from .shared import DialFieldsMixin, NetworkNamespace
 from .typing import LogLevel
+
+
+@define
+class Log(AbstractSingBox):
+    """
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/log/
+    """
+
+    disabled: bool | None = None
+    """Disable logging, no output after start."""
+
+    level: LogLevel | None = None
+    """Log level."""
+
+    output: str | None = None
+    """Output file path. Will not write log to console after enable."""
+
+    timestamp: bool | None = None
+    """Add time to each line."""
+
+
+@define(slots=False)
+class _NTPMixin:
+    server: str
+    """NTP server address."""
+
+    server_port: int | None = None
+    """NTP server port."""
+
+    enabled: bool | None = None
+    """Enable NTP service."""
+
+    interval: str | None = None
+    """Time synchronization interval."""
+
+    write_to_system: bool | None = None
+    """Set the system clock from NTP responses."""
+
+
+@define
+class NTP(DialFieldsMixin, _NTPMixin, AbstractSingBox):
+    """
+    Built-in NTP client service.
+
+    If enabled, it will provide time for protocols like TLS/Shadowsocks/VMess,
+    which is useful for environments where time synchronization is not possible.
+
+    References:
+
+    1. https://sing-box.sagernet.org/configuration/ntp/
+    """
 
 
 @define
@@ -43,29 +94,19 @@ class SingBoxConfig(AbstractSingBox):
     dns: DNS | None = None
     """DNS servers, rules, and cache settings."""
 
-    http_clients: Sequence[HttpClient] | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    http_clients: Sequence[HttpClient] | None = None
     """Named HTTP clients that other options can reference by tag."""
 
-    certificate: Certificate | None = field(
-        default=None, metadata=version_info(since=(1, 12, 0))
-    )
+    certificate: Certificate | None = None
     """Trust stores and additional CA certificates."""
 
-    certificate_providers: Sequence[CertificateProvider] | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    certificate_providers: Sequence[CertificateProvider] | None = None
     """Named providers that supply TLS certificates."""
 
-    endpoints: Sequence[Endpoint] | None = field(
-        default=None, metadata=version_info(since=(1, 11, 0))
-    )
+    endpoints: Sequence[Endpoint] | None = None
     """Network endpoints that can act as both inbounds and outbounds."""
 
-    services: Sequence[Service] | None = field(
-        default=None, metadata=version_info(since=(1, 12, 0))
-    )
+    services: Sequence[Service] | None = None
     """Auxiliary services provided by sing-box."""
 
     log: Log | None = None
@@ -77,60 +118,8 @@ class SingBoxConfig(AbstractSingBox):
     experimental: Experimental | None = None
     """Optional APIs, persistent cache, and runtime debugging settings."""
 
-    network_namespaces: Sequence[NetworkNamespace] | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    network_namespaces: Sequence[NetworkNamespace] | None = None
     """Named Linux network namespaces for listeners and dialers."""
 
     schema: str | None = field(default=None, metadata={"name": "$schema"})
     """JSON Schema URL for editor validation and completion."""
-
-
-@define
-class Log(AbstractSingBox):
-    """
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/log/
-    """
-
-    disabled: bool | None = None
-    """Disable logging, no output after start."""
-
-    level: LogLevel | None = None
-    """Log level."""
-
-    output: str | None = None
-    """Output file path. Will not write log to console after enable."""
-
-    timestamp: bool | None = None
-    """Add time to each line."""
-
-
-@define
-class NTP(DialFieldsMixin, AbstractSingBox):
-    """
-    Built-in NTP client service.
-
-    If enabled, it will provide time for protocols like TLS/Shadowsocks/VMess,
-    which is useful for environments where time synchronization is not possible.
-
-    References:
-
-    1. https://sing-box.sagernet.org/configuration/ntp/
-    """
-
-    enabled: bool | None = None
-    """Enable NTP service."""
-
-    server: str | None = None
-    """NTP server address."""
-
-    server_port: int | None = None
-    """NTP server port."""
-
-    interval: str | None = None
-    """Time synchronization interval."""
-
-    write_to_system: bool | None = None
-    """Set the system clock from NTP responses."""

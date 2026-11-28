@@ -24,7 +24,8 @@ from .shared.auth import (
     VlessUser,
     VMessUser,
 )
-from .shared.common import DerpNode, Dialer, DomainResolver, InboundMultiplex, Platform
+from .shared.common import Dialer, DomainResolver, InboundMultiplex, Platform
+from .shared.derp import DerpNode
 from .shared.hysteria import Hysteria2Masquerade, Hysteria2Obfs, Hysteria2Realm
 from .shared.mixin import (
     DialableMixin,
@@ -39,7 +40,6 @@ from .shared.transport import V2RayTransport
 from .typing import (
     FallbackAlpn,
     Hysteria2BbrProfile,
-    NatBehavior,
     Network,
     ServerAddress,
     TcpCongestionControl,

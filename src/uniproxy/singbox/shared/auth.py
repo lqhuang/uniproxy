@@ -13,6 +13,7 @@ class User(TypedDict):
     """
 
     name: str
+
     password: str
 
 
@@ -31,6 +32,7 @@ class ProxyUser(TypedDict):
 
     username: str
     """Username for proxy authentication."""
+
     password: str
     """Password for proxy authentication."""
 
@@ -38,8 +40,10 @@ class ProxyUser(TypedDict):
 class TuicUser(TypedDict):
     uuid: str
     """TUIC user uuid"""
+
     name: str | None
     """TUIC user name"""
+
     password: str | None
     """TUIC user password"""
 
@@ -53,6 +57,7 @@ class SnellUser(TypedDict):
 
     name: str
     """Name identifying the authenticated Snell user."""
+
     userkey: str
     """Per-user authentication key for Snell."""
 
@@ -97,11 +102,13 @@ class HysteriaRealmUser(TypedDict):
 
     name: str
     """Username, used in logs and as the quota key."""
+
     token: str
     """
     Bearer token presented by Hysteria2 inbounds and outbounds via `Authorization: Bearer <token>`.
     """
-    max_realms: int
+
+    max_realms: int | None
     """Maximum number of realm slots this user may hold concurrently."""
 
 
@@ -114,6 +121,7 @@ class Hysteria2User(TypedDict):
 
     name: str
     """Name identifying the authenticated Hysteria2 user."""
+
     password: str
     """Authentication password."""
 
@@ -144,8 +152,10 @@ class VMessUser(TypedDict):
 
     name: str
     """Name identifying the authenticated VMess user."""
+
     uuid: str
     """UUID used for VMess authentication."""
+
     alterId: int
     """Legacy VMess alternative ID count."""
 
@@ -160,5 +170,6 @@ class CodeAgentMultiplexerUser(TypedDict):
 
     name: str
     """Name identifying the CCM/OCM API user."""
+
     token: str
     """Authentication token for the CCM/OCM API user."""
