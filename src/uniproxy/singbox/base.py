@@ -7,7 +7,6 @@ from abc import ABC
 from attrs import define
 
 from uniproxy.abc import BaseTaggable
-from uniproxy.versions import VersionInfo
 
 
 class AbstractSingBox(ABC):
@@ -79,6 +78,43 @@ class BaseRouteAction(AbstractSingBox):
 class BaseRuleSet(BaseTaggable, AbstractSingBox):
     tag: str
     """Rule-set tag used to reference this rule set."""
+
+    @property
+    @override
+    def to_tag(self) -> str:
+        return self.tag
+
+
+@define(slots=False)
+class BaseHttpClient(BaseTaggable, AbstractSingBox):
+    """
+    > [!NOTE]
+    > Since sing-box 1.14.0
+
+    A string or an object.
+
+    When string, the tag of a shared HTTP Client defined in top-level `http_clients`.
+
+    When object:
+
+    ```json
+    {
+      "engine": "",
+      "version": 0,
+      "disable_version_fallback": false,
+      "headers": {},
+
+      ... // HTTP2 Fields
+
+      "tls": {},
+
+      ... // Dial Fields
+    }
+    ```
+    """
+
+    tag: str
+    """Name by which other configuration objects refer to this HTTP client."""
 
     @property
     @override

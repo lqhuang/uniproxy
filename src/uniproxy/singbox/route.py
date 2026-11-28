@@ -1,19 +1,47 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Literal
+from typing import TYPE_CHECKING, Literal, NewType, assert_never
 
 from attrs import define, field
 
 from uniproxy.utils import maybe_to_tag
-from uniproxy.versions import version_info
 
 from .base import AbstractSingBox, BaseDnsServer, BaseRuleSet
 from .http_clients import HttpClientTag, maybe_from_http_client_or_tagstr
 from .outbounds import OutboundTag, maybe_from_outbound_or_tagstr
-from .route_rules import RouteAction
 from .shared.common import DomainResolver
 from .shared.headless import HeadlessRuleT
+
+if TYPE_CHECKING:
+    from .route_rules import RouteAction
+
+RuleSetTag = NewType("RuleSetTag", str)
+
+
+def from_ruleset_or_tagstr(x: RuleSet | str) -> RuleSetTag:
+    match x:
+        case BaseRuleSet() as rs:
+            return RuleSetTag(rs.to_tag)
+        case str():
+            return RuleSetTag(x)
+        case _:
+            assert_never(x)
+
+
+def maybe_map_from_ruleset_or_tagstr(
+    xs: Sequence[RuleSet | str] | None,
+) -> Sequence[RuleSetTag] | None:
+    if xs is None:
+        return None
+    elif isinstance(xs, Sequence) and not isinstance(xs, str):
+        return tuple(from_ruleset_or_tagstr(i) for i in xs)
+    elif isinstance(xs, str):
+        raise TypeError(
+            "Expected a sequence of RuleSet or str, got a str instance instead."
+        )
+    else:
+        assert_never(xs)
 
 
 @define(hash=True)
@@ -160,9 +188,7 @@ class Route(AbstractSingBox):
     """
 
     # FIXME: Add platform-specific features flag (only supported on Linux)
-    default_mark: int | None = field(
-        default=None, metadata=version_info(platforms={"linux": {"since": (1, 14, 0)}})
-    )
+    default_mark: int | None = None
     """
     > [!WARN] Only supported on Linux.
 

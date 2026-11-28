@@ -1,16 +1,17 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import ClassVar, Literal
+from typing import TYPE_CHECKING, Literal, NewType, assert_never
 
 from attrs import define, field
 
-from uniproxy.utils import maybe_to_tag
-from uniproxy.versions import VersionInfo, version_info
+from uniproxy.versions import version_info
 
 from .base import AbstractSingBox, BaseDnsServer
-from .dns_rules import DnsAction
 from .shared import DialFieldsMixin, OutboundTLS
+
+if TYPE_CHECKING:
+    from .dns_rules import DnsAction
 
 # DNS
 type DnsReturnCode = Literal[
@@ -24,6 +25,43 @@ type DnsReturnCode = Literal[
 type DnsStrategy = Literal[
     "as_is", "prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"
 ]
+
+DnsServerTag = NewType("DnsServerTag", str)
+
+
+def from_dns_server_or_tagstr(x: DnsServer | str) -> DnsServerTag:
+    match x:
+        case BaseDnsServer() as ds:
+            return DnsServerTag(ds.to_tag)
+        case str():
+            return DnsServerTag(x)
+        case _:
+            assert_never(x)
+
+
+def maybe_from_dns_server_or_tagstr(x: DnsServer | str | None) -> DnsServerTag | None:
+    match x:
+        case None:
+            return None
+        case BaseDnsServer() as ds:
+            return DnsServerTag(ds.to_tag)
+        case str():
+            return DnsServerTag(x)
+        case _:
+            assert_never(x)
+
+
+def maybe_map_from_dns_server_or_tagstr(
+    x: Sequence[DnsServer | str] | None,
+) -> Sequence[DnsServerTag] | None:
+    if x is None:
+        return None
+    elif isinstance(x, Sequence) and not isinstance(x, str):
+        return tuple(from_dns_server_or_tagstr(i) for i in x)
+    elif isinstance(x, str):
+        raise TypeError(f"Unexpected type: {type(x)}")
+    else:
+        assert_never(x)
 
 
 @define
@@ -48,17 +86,22 @@ class DNS(AbstractSingBox):
     1. https://sing-box.sagernet.org/configuration/dns/
     """
 
-    servers: Sequence[DnsServer] | None = None
-    """DNS servers available for resolution."""
-    fakeip: LegacyFakeIP | None = field(
-        default=None, metadata=version_info(deprecated=(1, 12, 0), removed=(1, 14, 0))
+    servers: Sequence[DnsServerTag] | None = field(
+        default=None, converter=maybe_map_from_dns_server_or_tagstr
     )
-    """Legacy global FakeIP configuration."""
+    """DNS servers available for resolution."""
+
+    # fakeip: LegacyFakeIP | None = field(
+    #     default=None, metadata=version_info(deprecated=(1, 12, 0), removed=(1, 14, 0))
+    # )
+    # """Legacy global FakeIP configuration."""
 
     rules: Sequence[DnsAction] | None = None
     """Ordered rules for selecting or modifying DNS responses."""
 
-    final: str | BaseDnsServer | None = field(default=None, converter=maybe_to_tag)
+    final: DnsServerTag | None = field(
+        default=None, converter=maybe_from_dns_server_or_tagstr
+    )
     """
     Default dns server tag. The first server will be used if empty.
     """
@@ -98,9 +141,7 @@ class DNS(AbstractSingBox):
     Value less than 1024 will be ignored.
     """
 
-    optimistic: bool | OptimisticCache | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    optimistic: bool | OptimisticCache | None = None
     """
     > [!NEW] Since sing-box 1.14.0
 
@@ -195,18 +236,13 @@ class LocalDnsServer(DialFieldsMixin, BaseDnsServer):
     1. https://sing-box.sagernet.org/configuration/dns/server/local/
     """
 
-    neighbor_domain: str | list[str] | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    neighbor_domain: str | Sequence[str] | None = None
     """Domain suffixes eligible for local neighbor name resolution."""
 
-    prefer_go: bool | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+    prefer_go: bool | None = None
     """Prefer the Go resolver over the native system resolver when available."""
 
     type: Literal["local"] = "local"
-    """Selects `local` for the `type` field."""
 
 
 @define(slots=False)
@@ -239,7 +275,6 @@ class UdpDnsServer(DialFieldsMixin, _BaseConn):
     """
 
     type: Literal["udp"] = "udp"
-    """Selects `udp` for the `type` field."""
 
 
 @define
@@ -270,7 +305,6 @@ class TlsDnsServer(DialFieldsMixin, _BaseConn):
     """
 
     type: Literal["tls"] = "tls"
-    """Selects `tls` for the `type` field."""
 
 
 @define
@@ -301,7 +335,6 @@ class QuicDnsServer(DialFieldsMixin, _BaseConn):
     """
 
     type: Literal["quic"] = "quic"
-    """Selects `quic` for the `type` field."""
 
 
 @define
@@ -344,7 +377,6 @@ class HttpsDnsServer(DialFieldsMixin, _BaseConn):
     """
 
     type: Literal["https"] = "https"
-    """Selects `https` for the `type` field."""
 
 
 @define
@@ -387,7 +419,6 @@ class H3DnsServer(DialFieldsMixin, _BaseConn):
     """
 
     type: Literal["h3"] = "h3"
-    """Selects `h3` for the `type` field."""
 
 
 @define
@@ -421,7 +452,6 @@ class FakeIPDnsServer(BaseDnsServer):
     """IPv6 address range for FakeIP."""
 
     type: Literal["fakeip"] = "fakeip"
-    """Selects `fakeip` for the `type` field."""
 
 
 @define
@@ -435,14 +465,13 @@ class DhcpDnsServer(DialFieldsMixin, BaseDnsServer):
     prefer_go: bool | None = None
     """Prefer the Go resolver over the native system resolver when available."""
 
-    neighbor_domain: str | list[str] | None = None
+    neighbor_domain: str | Sequence[str] | None = None
     """Domain suffixes eligible for local neighbor name resolution."""
 
     interface: str | None = None
     """Interface name to listen on."""
 
     type: Literal["dhcp"] = "dhcp"
-    """Selects `dhcp` for the `type` field."""
 
 
 @define
@@ -453,14 +482,13 @@ class HostsDnsServer(BaseDnsServer):
     1. https://sing-box.sagernet.org/configuration/dns/server/hosts/
     """
 
-    path: str | list[str] | None = None
+    path: str | Sequence[str] | None = None
     """List of paths to hosts files."""
 
-    predefined: dict[str, str | list[str]] | None = None
+    predefined: dict[str, str | Sequence[str]] | None = None
     """Predefined hosts."""
 
     type: Literal["hosts"] = "hosts"
-    """Selects `hosts` for the `type` field."""
 
 
 @define
@@ -471,19 +499,16 @@ class MdnsDnsServer(DialFieldsMixin, BaseDnsServer):
     1. https://sing-box.sagernet.org/configuration/dns/server/mdns/
     """
 
-    __version_info__: ClassVar[VersionInfo] = {"since": (1, 14, 0)}
-
     prefer_go: bool | None = None
     """Prefer the Go resolver over the native system resolver when available."""
 
-    neighbor_domain: str | list[str] | None = None
+    neighbor_domain: str | Sequence[str] | None = None
     """Domain suffixes eligible for local neighbor name resolution."""
 
-    interface: str | list[str] | None = None
+    interface: str | Sequence[str] | None = None
     """List of network interface names to send mDNS queries on."""
 
     type: Literal["mdns"] = "mdns"
-    """Selects `mdns` for the `type` field."""
 
 
 @define
@@ -493,8 +518,6 @@ class OpenconnectDnsServer(BaseDnsServer):
 
     1. https://sing-box.sagernet.org/configuration/dns/server/openconnect/
     """
-
-    __version_info__: ClassVar[VersionInfo] = {"since": (1, 14, 0)}
 
     endpoint: str | None = None
     """
@@ -510,7 +533,6 @@ class OpenconnectDnsServer(BaseDnsServer):
     """
 
     type: Literal["openconnect"] = "openconnect"
-    """Selects `openconnect` for the `type` field."""
 
 
 @define
@@ -520,8 +542,6 @@ class OpenvpnDnsServer(BaseDnsServer):
 
     1. https://sing-box.sagernet.org/configuration/dns/server/openvpn/
     """
-
-    __version_info__: ClassVar[VersionInfo] = {"since": (1, 14, 0)}
 
     endpoint: str | None = None
     """
@@ -539,7 +559,6 @@ class OpenvpnDnsServer(BaseDnsServer):
     """
 
     type: Literal["openvpn"] = "openvpn"
-    """Selects `openvpn` for the `type` field."""
 
 
 @define
@@ -561,7 +580,6 @@ class ResolvedDnsServer(BaseDnsServer):
     """
 
     type: Literal["resolved"] = "resolved"
-    """Selects `resolved` for the `type` field."""
 
 
 @define
@@ -582,15 +600,12 @@ class TailscaleDnsServer(BaseDnsServer):
     Indicates whether default DNS resolvers should be accepted for fallback queries in addition to MagicDNS.
     """
 
-    accept_search_domain: bool | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    accept_search_domain: bool | None = None
     """
     When enabled, single-label queries (e.g. `my-device`) are retried against each Tailscale search domain until one resolves.
     """
 
     type: Literal["tailscale"] = "tailscale"
-    """Selects `tailscale` for the `type` field."""
 
 
 @define
@@ -608,7 +623,6 @@ class TcpDnsServer(DialFieldsMixin, BaseDnsServer):
     """The port of the DNS server."""
 
     type: Literal["tcp"] = "tcp"
-    """Selects `tcp` for the `type` field."""
 
 
 @define

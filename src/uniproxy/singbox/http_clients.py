@@ -1,52 +1,35 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import ClassVar, Literal, NewType, assert_never, override
+from typing import TYPE_CHECKING, Literal, NewType, assert_never
 
 from attrs import define
 
-from uniproxy.abc import BaseTaggable
-from uniproxy.versions import VersionInfo
+from .base import BaseHttpClient
+from .shared import DialFieldsMixin
 
-from .base import AbstractSingBox
-from .shared import DialFieldsMixin, OutboundTLS
+if TYPE_CHECKING:
+    from .shared import OutboundTLS
 
 HttpClientTag = NewType("HttpClientTag", str)
 
 
+def maybe_from_http_client_or_tagstr(
+    x: HttpClient | str | None,
+) -> HttpClientTag | None:
+    match x:
+        case None:
+            return None
+        case BaseHttpClient() as hc:
+            return HttpClientTag(hc.tag)
+        case str():
+            return HttpClientTag(x)
+        case _:
+            assert_never(x)
+
+
 @define(slots=False)
-class BaseHttpClient(BaseTaggable, AbstractSingBox):
-    """
-    > [!NOTE]
-    > Since sing-box 1.14.0
-
-    A string or an object.
-
-    When string, the tag of a shared HTTP Client defined in top-level `http_clients`.
-
-    When object:
-
-    ```json
-    {
-      "engine": "",
-      "version": 0,
-      "disable_version_fallback": false,
-      "headers": {},
-
-      ... // HTTP2 Fields
-
-      "tls": {},
-
-      ... // Dial Fields
-    }
-    ```
-    """
-
-    __version_info__: ClassVar[VersionInfo] = {"since": (1, 14, 0)}
-
-    tag: str
-    """Name by which other configuration objects refer to this HTTP client."""
-
+class _HttpClientMixin:
     engine: Literal["go", "apple"] | None = None
     """
     HTTP engine to use.
@@ -68,14 +51,9 @@ class BaseHttpClient(BaseTaggable, AbstractSingBox):
     headers: Mapping[str, str] | None = None
     """Additional headers to add to each request."""
 
-    @property
-    @override
-    def to_tag(self) -> str:
-        return self.tag
-
 
 @define
-class Http1Client(DialFieldsMixin, BaseHttpClient):
+class Http1Client(DialFieldsMixin, _HttpClientMixin, BaseHttpClient):
     """
     References:
 
@@ -117,7 +95,7 @@ class Http2FieldsMixin:
 
 
 @define
-class Http2Client(DialFieldsMixin, Http2FieldsMixin, BaseHttpClient):
+class Http2Client(DialFieldsMixin, _HttpClientMixin, Http2FieldsMixin, BaseHttpClient):
     """
     References:
 
@@ -132,12 +110,15 @@ class Http2Client(DialFieldsMixin, Http2FieldsMixin, BaseHttpClient):
 class QuicFieldsMixin:
     initial_packet_size: int | None = None
     """Initial QUIC packet size."""
+
     disable_path_mtu_discovery: bool | None = None
     """Disable QUIC path MTU discovery."""
 
 
 @define
-class Http3Client(DialFieldsMixin, Http2FieldsMixin, QuicFieldsMixin, BaseHttpClient):
+class Http3Client(
+    DialFieldsMixin, _HttpClientMixin, Http2FieldsMixin, QuicFieldsMixin, BaseHttpClient
+):
     """
     References:
 
@@ -149,17 +130,3 @@ class Http3Client(DialFieldsMixin, Http2FieldsMixin, QuicFieldsMixin, BaseHttpCl
 
 
 type HttpClient = Http1Client | Http2Client | Http3Client
-
-
-def maybe_from_http_client_or_tagstr(
-    x: HttpClient | str | None,
-) -> HttpClientTag | None:
-    match x:
-        case None:
-            return None
-        case BaseHttpClient() as hc:
-            return HttpClientTag(hc.tag)
-        case str():
-            return HttpClientTag(x)
-        case _:
-            assert_never(x)

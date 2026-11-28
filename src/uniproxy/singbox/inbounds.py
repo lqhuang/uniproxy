@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import ClassVar, Literal, TypedDict, override
+from typing import ClassVar, Literal, NewType, TypedDict, assert_never, override
 from uniproxy.typing import NetworkCIDR, ShadowsocksCipher
 
 from ipaddress import IPv4Address, IPv6Address
@@ -72,6 +72,33 @@ __all__ = (
     "VMessInbound",
     "VlessInbound",
 )
+
+InboundTag = NewType("InboundTag", str)
+
+
+def from_inbound_or_tagstr(x: Inbound | str) -> InboundTag:
+    match x:
+        case BaseInbound() as i:
+            return InboundTag(i.to_tag)
+        case str():
+            return InboundTag(x)
+        case _:
+            assert_never(x)
+
+
+def maybe_map_from_inbound_or_tagstr(
+    x: Sequence[Inbound | str] | None,
+) -> Sequence[InboundTag] | None:
+    if x is None:
+        return None
+    elif isinstance(x, Sequence) and not isinstance(x, str):
+        return tuple(from_inbound_or_tagstr(i) for i in x)
+    elif isinstance(x, str):
+        raise TypeError(
+            "Expected a sequence of Inbound, InboundTag, or str, got a str instead."
+        )
+    else:
+        assert_never(x)
 
 
 @define(slots=False)
