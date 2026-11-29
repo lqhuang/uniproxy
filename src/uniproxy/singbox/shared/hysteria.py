@@ -1,17 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from attrs import define, field
 
-from uniproxy.singbox.http_clients import (
-    HttpClientTag,
-    maybe_from_http_client_or_tagstr,
-)
-
 from ..base import AbstractSingBox
-from .common import DomainResolver
+from ..http_clients import maybe_from_http_client_or_tagstr
+
+if TYPE_CHECKING:
+    from ..http_clients import HttpClientTag
+    from .common import DomainResolver
 
 
 @define(slots=False)

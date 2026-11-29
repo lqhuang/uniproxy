@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from ipaddress import IPv4Address, IPv6Address
 
@@ -10,8 +10,10 @@ from attrs import define, field
 from uniproxy.utils import maybe_to_tag
 
 from ..base import BaseDnsServer, BaseInbound, BaseOutbound
-from ..typing import NatBehavior
-from .common import DomainResolver, DomainResolverMap
+
+if TYPE_CHECKING:
+    from ..typing import NatBehavior
+    from .common import DomainResolver, DomainResolverMap
 
 
 @define(slots=False)

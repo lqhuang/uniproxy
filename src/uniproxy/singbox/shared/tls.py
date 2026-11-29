@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from uniproxy.typing import AlpnType, ServerAddress
 
 from pathlib import Path
@@ -12,8 +12,10 @@ from uniproxy.utils import maybe_to_str
 from uniproxy.versions import version_info
 
 from ..base import AbstractSingBox
-from ..certificate_providers import CertificateProvider
-from ..typing import TLSVersion
+
+if TYPE_CHECKING:
+    from ..certificate_providers import CertificateProvider
+    from ..typing import TLSVersion
 
 
 @define
@@ -161,26 +163,18 @@ class BaseTLS(AbstractSingBox):
     insecure: bool | None = None
     """Accepts any server certificate."""
 
-    curve_preferences: Sequence[str] | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+    curve_preferences: Sequence[str] | None = None
     """
     Set of supported key exchange mechanisms. The order of the list is ignored, and key exchange mechanisms are chosen from this list using an internal preference order by Golang.
     """
 
-    handshake_timeout: str | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    handshake_timeout: str | None = None
     """TLS handshake timeout, in golang's Duration format."""
 
-    kernel_tx: bool | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+    kernel_tx: bool | None = None
     """Only TLS 1.3 is supported."""
 
-    kernel_rx: bool | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+    kernel_rx: bool | None = None
     """Only TLS 1.3 is supported."""
 
     server_name: str | None = None
@@ -239,9 +233,7 @@ class BaseTLS(AbstractSingBox):
     The path to the server certificate, in PEM format.
     """
 
-    client_certificate: Sequence[str] | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+    client_certificate: Sequence[str] | None = None
     """
     > [!NOTE]
     >
@@ -251,7 +243,7 @@ class BaseTLS(AbstractSingBox):
     """
 
     client_certificate_path: Path | str | None = field(
-        default=None, converter=maybe_to_str, metadata=version_info(since=(1, 13, 0))
+        default=None, converter=maybe_to_str
     )
     """
     > [!NOTE]
@@ -284,9 +276,7 @@ class InboundTLS(BaseTLS):
     The path to the server certificate, in PEM format.
     """
 
-    certificate_provider: str | CertificateProvider | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    certificate_provider: str | CertificateProvider | None = None
     """A string or an object."""
 
     ech: ECH | None = None
@@ -303,7 +293,7 @@ class InboundTLS(BaseTLS):
     client_authentication: (
         Literal["no", "request", "require-any", "verify-if-given", "require-and-verify"]
         | None
-    ) = field(default=None, metadata=version_info(since=(1, 13, 0)))
+    ) = None
     """
     > [!NOTE]
     >
@@ -323,16 +313,8 @@ class InboundTLS(BaseTLS):
     is required if this option is set to `verify-if-given`, or `require-and-verify`.
     """
 
-    client_certificate_public_key_sha256: Sequence[str] | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
-    """
-    > [!NOTE]
-    >
-    > Since sing-box 1.13.0
-
-    List of SHA-256 hashes of client certificate public keys, in base64 format.
-    """
+    client_certificate_public_key_sha256: Sequence[str] | None = None
+    """List of SHA-256 hashes of client certificate public keys, in base64 format."""
 
     def __attrs_post_init__(self):
         if self.client_authentication in (
@@ -361,13 +343,8 @@ class OutboundTLS(BaseTLS):
     1. https://sing-box.sagernet.org/configuration/shared/tls/#outbound
     """
 
-    engine: Literal["go", "apple", "windows"] | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    engine: Literal["go", "apple", "windows"] | None = None
     """
-    > [!NOTE]
-    > Since sing-box 1.14.0
-
     TLS engine to use.
 
     Values:
@@ -384,29 +361,23 @@ class OutboundTLS(BaseTLS):
         default=None, metadata=version_info(since=(1, 15, 0))
     )
     """List of SHA-256 hashes of server certificates, in base64 format."""
-    fragment: bool | None = field(default=None, metadata=version_info(since=(1, 12, 0)))
+    fragment: bool | None = None
 
     """Fragment TLS handshakes to bypass firewalls."""
-    fragment_fallback_delay: str | None = field(
-        default=None, metadata=version_info(since=(1, 12, 0))
-    )
+    fragment_fallback_delay: str | None = None
     """
     The fallback value used when TLS segmentation cannot automatically determine the wait time.
     """
 
-    record_fragment: bool | None = field(
-        default=None, metadata=version_info(since=(1, 12, 0))
-    )
+    record_fragment: bool | None = None
     """Fragment TLS handshake into multiple TLS records to bypass firewalls."""
 
-    spoof: str | None = field(default=None, metadata=version_info(since=(1, 14, 0)))
+    spoof: str | None = None
     """
     Inject a forged TLS ClientHello carrying a whitelisted SNI before the real one, to fool SNI-filtering middleboxes that permit specific hostnames.
     """
 
-    spoof_method: str | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    spoof_method: str | None = None
     """How the forged segment is rejected by the real server."""
 
     # reality: options.OutboundRealityOptions | None = None
@@ -415,9 +386,7 @@ class OutboundTLS(BaseTLS):
     utls: UTLS | None = None
     """uTLS has had repeated fingerprinting vulnerabilities discovered by researchers."""
 
-    certificate_public_key_sha256: Sequence[str] | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+    certificate_public_key_sha256: Sequence[str] | None = None
     """
     > [!NOTE]
     >
@@ -426,9 +395,7 @@ class OutboundTLS(BaseTLS):
     List of SHA-256 hashes of server certificate public keys, in base64 format.
     """
 
-    client_key: Sequence[str] | None = field(
-        default=None, metadata=version_info(since=(1, 13, 0))
-    )
+    client_key: Sequence[str] | None = None
     """
     > [!NOTE]
     >
@@ -437,9 +404,7 @@ class OutboundTLS(BaseTLS):
     Client private key line array, in PEM format.
     """
 
-    client_key_path: Path | str | None = field(
-        default=None, converter=maybe_to_str, metadata=version_info(since=(1, 13, 0))
-    )
+    client_key_path: Path | str | None = field(default=None, converter=maybe_to_str)
     """
     > [!NOTE]
     >
