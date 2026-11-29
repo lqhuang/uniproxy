@@ -12,6 +12,7 @@ from uniproxy.singbox.dns_rules import DnsAction, DnsRouteAction
 from uniproxy.singbox.route import RuleSet
 from uniproxy.singbox.route_rules import RouteAction, RouteRouteAction
 from uniproxy.uniproxy.rules import UniproxyRule
+from uniproxy.utils import to_tag
 
 from .rules.mihomo import mihomo_rules_from_uniproxy
 from .rules.singbox import singbox_route_rule_from_uniproxy
@@ -73,7 +74,7 @@ def singbox_routing_from_uniproxy(
         ):
             dns_rules.append(
                 DnsRouteAction(
-                    server=dns_server,
+                    server=to_tag(dns_server),
                     domain=route_rule.domain,
                     domain_suffix=route_rule.domain_suffix,
                     domain_keyword=route_rule.domain_keyword,

@@ -29,7 +29,6 @@ from uniproxy.uniproxy.rules import (
     UserAgentRule,
 )
 from uniproxy.uniproxy.rules import FinalRule as UniproxyFinalRule
-from uniproxy.utils import maybe_flatmap_to_str
 
 
 def unify_mixed_route_rules(
@@ -59,49 +58,31 @@ def singbox_route_rule_from_uniproxy(rule: UniproxyRule) -> RouteAction:
     if isinstance(rule, UniproxyFinalRule):
         raise TypeError(f"Final rule is not expected here, got {type(rule)}")
 
-    if str(rule.policy).upper() == "REJECT":
-        return RouteRejectAction(domain_suffix=maybe_flatmap_to_str(rule.matcher))
-    elif str(rule.policy).upper() == "REJECT-DROP":
-        return RouteRejectAction(
-            domain_suffix=maybe_flatmap_to_str(rule.matcher), method="drop"
-        )
-    else:
-        ...  # continue to pattern matching
+    policy = str(rule.policy)
+    match policy.upper():
+        case "REJECT":
+            action = RouteRejectAction()
+        case "REJECT-DROP":
+            action = RouteRejectAction(method="drop")
+        case _:
+            action = RouteRouteAction(outbound=policy)
 
     match rule:
-        case (
-            DomainRule(matcher=matcher, policy=policy)
-            | DomainGroupRule(matcher=matcher, policy=policy)
-        ):
-            return RouteRouteAction(outbound=str(policy), domain=matcher)
-        case (
-            DomainSuffixRule(matcher=matcher, policy=policy)
-            | DomainSuffixGroupRule(matcher=matcher, policy=policy)
-        ):
-            return RouteRouteAction(outbound=str(policy), domain_suffix=matcher)
-        case (
-            DomainKeywordRule(matcher=matcher, policy=policy)
-            | DomainKeywordGroupRule(matcher=matcher, policy=policy)
-        ):
-            return RouteRouteAction(outbound=str(policy), domain_keyword=matcher)
-        case (
-            IPCidrRule(matcher=matcher, policy=policy)
-            | IPCidrGroupRule(matcher=matcher, policy=policy)
-            | IPCidr6Rule(matcher=matcher, policy=policy)
-            | IPCidr6GroupRule(matcher=matcher, policy=policy)
-        ):
-            return RouteRouteAction(outbound=str(policy), ip_cidr=matcher)
-        case GeoIPRule(matcher=matcher, policy=policy):
+        case DomainRule() | DomainGroupRule():
+            action.domain = rule.matcher
+        case DomainSuffixRule() | DomainSuffixGroupRule():
+            action.domain_suffix = rule.matcher
+        case DomainKeywordRule() | DomainKeywordGroupRule():
+            action.domain_keyword = rule.matcher
+        case IPCidrRule() | IPCidrGroupRule() | IPCidr6Rule() | IPCidr6GroupRule():
+            action.ip_cidr = rule.matcher
+        case GeoIPRule():
             # TODO: add extra opts to give a prefix or suffix
-            return RouteRouteAction(
-                outbound=str(policy), rule_set=f"rs-geoip-{matcher}".lower()
-            )
-        case ProcessNameRule(matcher=matcher, policy=policy):
-            return RouteRouteAction(outbound=str(policy), process_name=matcher)
-        case UserAgentRule(matcher=matcher, policy=policy):
-            return RouteRouteAction(
-                outbound=str(policy), rule_set=f"rs-useragent-{matcher}"
-            )
+            action.rule_set = f"rs-geoip-{rule.matcher}".lower()
+        case ProcessNameRule():
+            action.process_name = rule.matcher
+        case UserAgentRule():
+            action.rule_set = f"rs-useragent-{rule.matcher}"
         # case (
         #     RuleSetRule(matcher, policy) | DomainSetRule(matcher=matcher, policy=policy)
         # ):
@@ -114,3 +95,4 @@ def singbox_route_rule_from_uniproxy(rule: UniproxyRule) -> RouteAction:
         case _:
             print(rule)
             raise ValueError(f"Unsupported rule type yet: {type(rule)}")
+    return action
