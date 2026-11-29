@@ -1,146 +1,131 @@
 from __future__ import annotations
 
-from attrs import define, field
-
-from uniproxy.versions import version_info
-
-from .base import AbstractSingBox
+from collections.abc import Sequence
+from typing import TypedDict
 
 
-@define(frozen=True)
-class CacheFile(AbstractSingBox):
+class CacheFile(TypedDict):
     """
     References:
 
     1. https://sing-box.sagernet.org/configuration/experimental/cache-file/
     """
 
-    enabled: bool | None = None
+    enabled: bool | None
     """Enable cache file."""
 
-    path: str | None = None
+    path: str | None
     """Path to the cache file."""
 
-    cache_id: str | None = None
+    cache_id: str | None
     """Identifier in the cache file."""
 
-    store_fakeip: bool | None = None
+    store_fakeip: bool | None
     """Store fakeip in the cache file."""
 
-    store_rdrc: bool | None = field(
-        default=None, metadata=version_info(deprecated=(1, 14, 0), removed=(1, 16, 0))
-    )
-    """Store rejected DNS response cache in the cache file."""
+    # store_rdrc: bool | None = field(
+    #     default=None, metadata=version_info(deprecated=(1, 14, 0), removed=(1, 16, 0))
+    # )
+    # """Store rejected DNS response cache in the cache file."""
 
-    rdrc_timeout: str | None = field(
-        default=None, metadata=version_info(deprecated=(1, 14, 0), removed=(1, 16, 0))
-    )
-    """Timeout of rejected DNS response cache."""
+    # rdrc_timeout: str | None = field(
+    #     default=None, metadata=version_info(deprecated=(1, 14, 0), removed=(1, 16, 0))
+    # )
+    # """Timeout of rejected DNS response cache."""
 
-    store_dns: bool | None = field(
-        default=None, metadata=version_info(since=(1, 14, 0))
-    )
+    store_dns: bool | None
     """Store DNS cache in the cache file."""
 
-    buffer_size: str | int | None = field(
-        default=None, metadata=version_info(since=(1, 15, 0))
-    )
+    buffer_size: str | int | None
     """Size of the write buffer."""
 
-    flush_interval: str | None = field(
-        default=None, metadata=version_info(since=(1, 15, 0))
-    )
+    flush_interval: str | None
     """Interval for flushing the write buffer automatically."""
 
 
-@define(frozen=True)
-class ClashAPIOptions(AbstractSingBox):
+class ClashApiOptions(TypedDict):
     """
     References:
 
     1. https://sing-box.sagernet.org/configuration/experimental/clash-api/
     """
 
-    external_controller: str | None = None
+    external_controller: str | None
     """RESTful web API listening address. Clash API will be disabled if empty."""
 
-    external_ui: str | None = None
+    external_ui: str | None
     """
     A relative path to the configuration directory or an absolute path to a directory in which you put some static web resource. sing-box will then serve it at `http://{{external-controller}}/ui`.
     """
 
-    external_ui_download_url: str | None = None
+    external_ui_download_url: str | None
     """
     ZIP download URL for the external UI, will be used if the specified `external_ui` directory is empty.
     """
 
-    external_ui_download_detour: str | None = None
+    external_ui_download_detour: str | None
     """The tag of the outbound to download the external UI."""
 
-    secret: str | None = None
+    secret: str | None
     """
     Secret for the RESTful API (optional) Authenticate by spedifying HTTP header `Authorization: Bearer ${secret}` ALWAYS set a secret if RESTful API is listening on 0.0.0.0.
     """
 
-    default_mode: str | None = None
+    default_mode: str | None
     """Default mode in clash, `Rule` will be used if empty."""
 
-    access_control_allow_origin: str | list[str] | None = field(
-        default=None, metadata=version_info(since=(1, 10, 0))
-    )
+    access_control_allow_origin: str | Sequence[str] | None
     """CORS allowed origins, `*` will be used if empty."""
 
-    access_control_allow_private_network: bool | None = field(
-        default=None, metadata=version_info(since=(1, 10, 0))
-    )
+    access_control_allow_private_network: bool | None
     """Allow access from private network."""
 
 
-@define(frozen=True)
-class V2RayStatsServiceOptions(AbstractSingBox):
+class V2RayStatsServiceOptions(TypedDict):
     """
     References:
 
     1. https://sing-box.sagernet.org/configuration/experimental/v2ray-api/#stats
     """
 
-    enabled: bool | None = None
+    enabled: bool | None
     """Enable statistics service."""
-    inbounds: list[str] | None = None
+
+    inbounds: Sequence[str] | None
     """Inbound list to count traffic."""
-    outbounds: list[str] | None = None
+
+    outbounds: Sequence[str] | None
     """Outbound list to count traffic."""
-    users: list[str] | None = None
+
+    users: Sequence[str] | None
     """User list to count traffic."""
 
 
-@define(frozen=True)
-class V2RayAPIOptions(AbstractSingBox):
+class V2RayApiOptions(TypedDict):
     """
     References:
 
     1. https://sing-box.sagernet.org/configuration/experimental/v2ray-api/
     """
 
-    listen: str | None = None
+    listen: str | None
     """gRPC API listening address. V2Ray API will be disabled if empty."""
-    stats: V2RayStatsServiceOptions | None = None
+    stats: V2RayStatsServiceOptions | None
     """Traffic statistics service settings."""
 
 
-@define(frozen=True)
-class Experimental(AbstractSingBox):
+class Experimental(TypedDict):
     """
     References:
 
     1. https://sing-box.sagernet.org/configuration/experimental/
     """
 
-    cache_file: CacheFile | None = None
+    cache_file: CacheFile
     """Persistent cache settings."""
 
-    clash_api: ClashAPIOptions | None = None
+    clash_api: ClashApiOptions
     """Clash-compatible control API settings."""
 
-    v2ray_api: V2RayAPIOptions | None = None
+    v2ray_api: V2RayApiOptions
     """V2Ray-compatible statistics API settings."""
