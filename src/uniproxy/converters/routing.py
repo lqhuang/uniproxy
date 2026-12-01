@@ -7,12 +7,11 @@ from uniproxy.typing import Backend
 from itertools import chain
 
 from uniproxy.routing import ClashRouting, SingBoxRouting, SurgeRouting
-from uniproxy.singbox.base import BaseDnsServer
+from uniproxy.singbox.dns import DnsServer, DnsServerTag, from_dns_server_or_tagstr
 from uniproxy.singbox.dns_rules import DnsAction, DnsRouteAction
 from uniproxy.singbox.route import RuleSet
 from uniproxy.singbox.route_rules import RouteAction, RouteRouteAction
 from uniproxy.uniproxy.rules import UniproxyRule
-from uniproxy.utils import to_tag
 
 from .rules.mihomo import mihomo_rules_from_uniproxy
 from .rules.singbox import singbox_route_rule_from_uniproxy
@@ -42,7 +41,7 @@ def make_routing_from_uniproxy_rules(
     backend: Backend,
     rules: Sequence[UniproxyRule],
     *,
-    dns_server: BaseDnsServer | str | None,
+    dns_server: DnsServer | DnsServerTag | None = None,
 ) -> PolicyRouting:
     if backend == "surge":
         return surge_routing_from_uniproxy(rules)
@@ -57,7 +56,8 @@ def make_routing_from_uniproxy_rules(
 
 def singbox_routing_from_uniproxy(
     rules: Sequence[UniproxyRule],
-    dns_server: BaseDnsServer | str,
+    *,
+    dns_server: DnsServer | DnsServerTag,
     # merge_same_policy: bool = True,  # TODO
 ) -> SingBoxRouting:
     route_rules: list[RouteAction] = []
@@ -74,7 +74,7 @@ def singbox_routing_from_uniproxy(
         ):
             dns_rules.append(
                 DnsRouteAction(
-                    server=to_tag(dns_server),
+                    server=from_dns_server_or_tagstr(dns_server),
                     domain=route_rule.domain,
                     domain_suffix=route_rule.domain_suffix,
                     domain_keyword=route_rule.domain_keyword,

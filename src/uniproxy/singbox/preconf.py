@@ -60,29 +60,29 @@ DNS_SERVER_GOOGLE_TLS = TlsDnsServer(tag="dns-google-tls", server="8.8.8.8")
 DNS_SERVER_GOOGLE_HTTPS = HttpsDnsServer(
     tag="dns-google-https",
     server="8.8.8.8",
-    tls=OutboundTLS(enabled=True, server_name="dns.google", min_version="1.3"),
+    tls=OutboundTLS(enabled=True, server_name="dns.google"),
 )
 DNS_SERVER_GOOGLE_H3 = H3DnsServer(
     tag="dns-google-h3",
     server="8.8.8.8",
-    tls=OutboundTLS(enabled=True, server_name="dns.google", min_version="1.3"),
+    tls=OutboundTLS(enabled=True, server_name="dns.google"),
 )
 
 DNS_SERVER_CLOUDFLARE_UDP = UdpDnsServer(tag="dns-cloudflare-udp", server="1.1.1.1")
 DNS_SERVER_CLOUDFLARE_TLS = TlsDnsServer(
     tag="dns-cloudflare-tls",
     server="1.1.1.1",
-    tls=OutboundTLS(enabled=True, server_name="cloudflare-dns.com", min_version="1.3"),
+    tls=OutboundTLS(enabled=True, server_name="cloudflare-dns.com"),
 )
 DNS_SERVER_CLOUDFLARE_HTTPS = HttpsDnsServer(
     tag="dns-cloudflare-https",
     server="1.1.1.1",
-    tls=OutboundTLS(enabled=True, server_name="cloudflare-dns.com", min_version="1.3"),
+    tls=OutboundTLS(enabled=True, server_name="cloudflare-dns.com"),
 )
 DNS_SERVER_CLOUDFLARE_H3 = H3DnsServer(
     tag="dns-cloudflare-h3",
     server="1.1.1.1",
-    tls=OutboundTLS(enabled=True, server_name="cloudflare-dns.com", min_version="1.3"),
+    tls=OutboundTLS(enabled=True, server_name="cloudflare-dns.com"),
 )
 
 

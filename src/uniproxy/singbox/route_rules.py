@@ -363,6 +363,7 @@ class RouteHijackDnsAction(BaseFinalAction):
 
     ```json
     {
+      "protocol": "dns",
       "action": "hijack-dns"
     }
     ```
@@ -371,6 +372,8 @@ class RouteHijackDnsAction(BaseFinalAction):
 
     1. https://sing-box.sagernet.org/configuration/route/rule_action/#hijack-dns
     """
+
+    protocol: Literal["dns"] = "dns"
 
     action: Literal["hijack-dns"] = "hijack-dns"
 
